@@ -18,8 +18,7 @@ concurrency:
 jobs:
   create-submodule-pr:
     if: >-
-      contains(fromJSON('["sbb-approved","sbb-submission"]'), github.event.label.name) &&
-      contains(github.event.issue.labels.*.name, 'sbb-approved') &&
+      github.event.label.name == 'sbb-approved' &&
       contains(github.event.issue.labels.*.name, 'sbb-submission') &&
       github.event.issue.state == 'open'
     runs-on: ubuntu-latest
