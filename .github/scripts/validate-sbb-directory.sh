@@ -1,32 +1,33 @@
-#!/bin/bash
-IS_SUBMODULE_VALID=0
-SUBMODULE_DIR="$1"
+#!/usr/bin/env bash
+set -u
+
+if [[ $# -ne 1 || ! -d "$1" ]]; then
+  echo "Usage: $0 <existing-sbb-directory>" >&2
+  exit 2
+fi
+
+SUBMODULE_DIR="${1%/}"
 BASENAME="$(basename "$SUBMODULE_DIR")"
-INDEX_EXISTS="$(find "$SUBMODULE_DIR" -name "index.html" | wc -l)"
-if [[ $INDEX_EXISTS == 0 ]]; then
+status=0
+
+if ! find "$SUBMODULE_DIR" -type f -name index.html -print -quit | grep -q .; then
   echo "$BASENAME doesn't have an index.html file."
-  IS_SUBMODULE_VALID=-1
+  status=1
 fi
-
-if ! [[ -s "$SUBMODULE_DIR/LICENSE" ]]; then
-  echo "$BASENAME doesn't have a license file with text in it."
-  IS_SUBMODULE_VALID=-1
+if [[ ! -s "$SUBMODULE_DIR/LICENSE" ]]; then
+  echo "$BASENAME doesn't have a nonempty LICENSE file."
+  status=1
 fi
-
-if ! [[ -e "$SUBMODULE_DIR/doc" || -e $SUBMODULE_DIR/docs ]]; then
+if [[ ! -d "$SUBMODULE_DIR/doc" && ! -d "$SUBMODULE_DIR/docs" ]]; then
   echo "$BASENAME doesn't have a doc or docs directory."
-  IS_SUBMODULE_VALID=-1
+  status=1
 fi
-
-if [[ -z "$(ls -A "$SUBMODULE_DIR/examples/vscode" 2>/dev/null)" ]]; then
-  echo "$BASENAME doesn't have an examples/vscode directory with files in it."
-  IS_SUBMODULE_VALID=-1
-else
-  HEX_EXISTS="$(find "$SUBMODULE_DIR/examples/vscode" -name '*.hex' | wc -l)"
-  if [[ $HEX_EXISTS == 0 ]]; then
-    echo "$BASENAME doesn't have hex files"
-    IS_SUBMODULE_VALID=-1
-  fi;
+if [[ ! -d "$SUBMODULE_DIR/examples/vscode" ]] || [[ -z "$(ls -A "$SUBMODULE_DIR/examples/vscode" 2>/dev/null)" ]]; then
+  echo "$BASENAME doesn't have a nonempty examples/vscode directory."
+  status=1
+elif ! find "$SUBMODULE_DIR/examples/vscode" -type f -name '*.hex' -print -quit | grep -q .; then
+  echo "$BASENAME doesn't have any .hex files in examples/vscode."
+  status=1
 fi
+exit "$status"
 
-exit $IS_SUBMODULE_VALID
