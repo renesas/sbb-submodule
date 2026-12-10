@@ -121,6 +121,14 @@ body:
         - label: >
             The repository has a doc or docs directory.
           required: true 
+
+        - label: >
+            The repository has a LICENSE file.
+          required: true
+
+        - label: >
+            The repository has a index.html file.
+          required: true
           
   - type: textarea
     id: additional-information
