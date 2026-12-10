@@ -38,3 +38,7 @@
 	path = software-building-blocks/crc-normal-snoop_modes
 	url = https://github.com/renesas/crc-normal-snoop_modes.git
 	branch = release
+[submodule "software-building-blocks/dac-agt-periodic-signal-generator"]
+	path = software-building-blocks/dac-agt-periodic-signal-generator
+	url = https://github.com/renesas/dac-agt-periodic-signal-generator.git
+	branch = release
