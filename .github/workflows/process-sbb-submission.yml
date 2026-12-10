@@ -7,7 +7,6 @@ on:
     types: [labeled]
 
 permissions:
-  actions: write
   contents: write
   pull-requests: write
   issues: read
@@ -42,8 +41,10 @@ jobs:
             *) echo "Approval requires write or maintain permission (got: $permission)" >&2; exit 1 ;;
           esac
 
+      # Use the built-in GITHUB_TOKEN; no GitHub App credentials are needed.
+      # GitHub may require approval for the PR-triggered validation run.
       - name: Checkout Xplore main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: main
           persist-credentials: true
@@ -166,14 +167,3 @@ jobs:
           } > "$body_file"
           gh pr create --repo "$REPO" --base "$BASE_BRANCH" --head "$PR_BRANCH" \
             --title "Add $SBB_NAME SBB submodule" --body-file "$body_file"
-
-      - name: Trigger submodule validation automatically
-        shell: bash
-        env:
-          PR_BRANCH: ${{ steps.submission.outputs.pr_branch }}
-        run: |
-          set -euo pipefail
-          gh workflow run validate-xplore-submodules.yml \
-            --repo "$REPO" \
-            --ref "$PR_BRANCH"
-          echo "Validation requested for $PR_BRANCH"
