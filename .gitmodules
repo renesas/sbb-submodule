@@ -1,0 +1,4 @@
+[submodule "software-building-blocks/smooth-lighting"]
+	path = software-building-blocks/smooth-lighting
+	url = https://github.com/renesas/smooth-lighting.git
+	branch = public-main
