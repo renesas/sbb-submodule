@@ -51,7 +51,7 @@ body:
       label: Xplore Submodule Directory
       description: >
         Requested directory under software-building-blocks.
-       value: "software-building-blocks/smooth-lighting"
+      value: "software-building-blocks/smooth-lighting"
     validations:
       required: true
 
