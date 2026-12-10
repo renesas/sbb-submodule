@@ -1,0 +1,140 @@
+name: "SBB Submission Request"
+
+description: >
+  Request to add a Software Building Block (SBB)
+  repository as a Git submodule in Xplore.
+
+title: "[SBB Submission]: "
+
+labels:
+  - "sbb-submission"
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Submit a Software Building Block
+
+        Use this form to request adding an SBB
+        repository to Xplore.
+
+        The Xplore maintainers will review the
+        submission, validate the repository,
+        and add it as a Git submodule upon approval.
+
+        No write access to Xplore is required.
+
+  - type: input
+    id: sbb-name
+    attributes:
+      label: SBB Name
+      description: Name of the Software Building Block.
+      placeholder: "smooth-lighting"
+    validations:
+      required: true
+
+  - type: input
+    id: repository-url
+    attributes:
+      label: GitHub Repository URL
+      description: >
+        Provide the public GitHub repository URL
+        containing the SBB.
+      placeholder: "https://github.com/renesas/smooth-lighting"
+    validations:
+      required: true
+
+  - type: input
+    id: release-branch
+    attributes:
+      label: Release Branch
+      description: >
+        Branch containing the approved SBB release.
+      value: "public-main"
+    validations:
+      required: true
+
+  - type: input
+    id: target-directory
+    attributes:
+      label: Xplore Submodule Directory
+      description: >
+        Requested directory under software-building-blocks.
+      placeholder: "software-building-blocks/smooth-lighting"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: SBB Description
+      description: >
+        Briefly describe the SBB functionality
+        and intended applications.
+      placeholder: |
+        Provides smooth LED brightness control
+        using GPT PWM, DMAC, and ELC.
+    validations:
+      required: true
+
+  - type: textarea
+    id: supported-boards
+    attributes:
+      label: Supported Boards
+      description: >
+        List the Renesas evaluation boards supported
+        by this SBB.
+      placeholder: |
+        - FPB-RA4E2
+        - FPB-RA6E2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: project-type
+    attributes:
+      label: Project Source Type
+      description: >
+        Select the project source type.
+      options:
+        - CMAKE
+        - RASC_CMAKE
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: readiness
+    attributes:
+      label: Submission Checklist
+      description: >
+        Confirm the following before submitting.
+      options:
+        - label: >
+            The GitHub repository is publicly accessible.
+          required: true
+
+        - label: >
+            The release branch exists and contains
+            the intended SBB version.
+          required: true
+
+        - label: >
+            The repository contains the required
+            SBB directory structure.
+          required: true
+
+        - label: >
+            The repository includes documentation
+            describing how to use the SBB.
+          required: true
+
+  - type: textarea
+    id: additional-information
+    attributes:
+      label: Additional Information
+      description: >
+        Provide any additional details, dependencies,
+        or special configuration requirements.
+    validations:
+      required: false
