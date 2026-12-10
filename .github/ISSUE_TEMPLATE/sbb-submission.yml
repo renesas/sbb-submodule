@@ -14,16 +14,8 @@ body:
     attributes:
       value: |
         ## Submit a Software Building Block
-
-        Use this form to request adding an SBB
-        repository to Xplore.
-
-        The Xplore maintainers will review the
-        submission, validate the repository,
-        and add it as a Git submodule upon approval.
-
-        No write access to Xplore is required.
-
+        Use this form to request adding an SBB repository to Xplore.
+        The Xplore maintainers will review the submission, validate the repository, and add it as a Git submodule upon approval.
   - type: input
     id: sbb-name
     attributes:
@@ -38,8 +30,7 @@ body:
     attributes:
       label: GitHub Repository URL
       description: >
-        Provide the public GitHub repository URL
-        containing the SBB.
+        Provide the public GitHub repository URL containing the SBB.
       placeholder: "https://github.com/renesas/smooth-lighting"
     validations:
       required: true
@@ -69,11 +60,9 @@ body:
     attributes:
       label: SBB Description
       description: >
-        Briefly describe the SBB functionality
-        and intended applications.
+        Briefly describe the SBB functionality and intended applications.
       placeholder: |
-        Provides smooth LED brightness control
-        using GPT PWM, DMAC, and ELC.
+        Provides smooth LED brightness control using GPT PWM, DMAC, and ELC.
     validations:
       required: true
 
@@ -82,8 +71,7 @@ body:
     attributes:
       label: Supported Boards
       description: >
-        List the Renesas evaluation boards supported
-        by this SBB.
+        List the Renesas evaluation boards supported by this SBB.
       placeholder: |
         - FPB-RA4E2
         - FPB-RA6E2
