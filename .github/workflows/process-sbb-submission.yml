@@ -18,7 +18,8 @@ concurrency:
 jobs:
   create-submodule-pr:
     if: >-
-      github.event.label.name == 'sbb-approved' &&
+      contains(fromJSON('["sbb-approved","sbb-submission"]'), github.event.label.name) &&
+      contains(github.event.issue.labels.*.name, 'sbb-approved') &&
       contains(github.event.issue.labels.*.name, 'sbb-submission') &&
       github.event.issue.state == 'open'
     runs-on: ubuntu-latest
@@ -42,7 +43,7 @@ jobs:
           esac
 
       - name: Checkout Xplore main
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           ref: main
           persist-credentials: true
