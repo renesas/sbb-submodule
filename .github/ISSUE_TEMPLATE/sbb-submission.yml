@@ -72,7 +72,7 @@ body:
       label: Supported Boards
       description: >
         List the Renesas evaluation boards supported by this SBB.
-        value: |
+        placeholder: |
         - FPB-RA2E3
         - FPB-RA4E2
         - FPB-RA6E2
