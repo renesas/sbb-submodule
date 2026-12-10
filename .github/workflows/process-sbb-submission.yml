@@ -162,7 +162,7 @@ jobs:
             printf -- '- [ ] Review repository provenance and contents\n'
             printf -- '- [ ] Verify metadata.r365.xml and project directories\n'
             printf -- '- [ ] Confirm Xplore validation checks pass\n'
-            printf -- '- [ ] Approve before merging or R365 publishing\n\n'
+            printf -- '- [ ] Approve before merging\n\n'
             printf 'Closes #%s\n' "$ISSUE_NUMBER"
           } > "$body_file"
           gh pr create --repo "$REPO" --base "$BASE_BRANCH" --head "$PR_BRANCH" \
