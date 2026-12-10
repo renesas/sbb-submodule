@@ -34,3 +34,7 @@
 	path = software-building-blocks/cac_clock_freq_accuracy
 	url = https://github.com/renesas/cac_clock_freq_accuracy.git
 	branch = release
+[submodule "software-building-blocks/crc-normal-snoop_modes"]
+	path = software-building-blocks/crc-normal-snoop_modes
+	url = https://github.com/renesas/crc-normal-snoop_modes.git
+	branch = release
