@@ -14,3 +14,7 @@
 	path = software-building-blocks/MQTT-DA16600
 	url = https://github.com/renesas/MQTT-DA16600.git
 	branch = public-main
+[submodule "software-building-blocks/i2c-poll-mode-controller"]
+	path = software-building-blocks/i2c-poll-mode-controller
+	url = https://github.com/renesas/i2c-poll-mode-controller.git
+	branch = release
