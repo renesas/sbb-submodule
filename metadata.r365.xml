@@ -1,0 +1,249 @@
+<?xml version='1.0' encoding='utf-8'?>
+<pesMetadata>
+  <releaseMetadata>
+    <pesName>I2C Control - Interrupt Driven</pesName>
+    <version>1.0.0</version>
+    <releaseDate>2026-10-26</releaseDate>
+    <releaseType>Reference Implementation</releaseType>
+    <metadataSchemaVersion>1.0</metadataSchemaVersion>
+  </releaseMetadata>
+  <discoveryMetadata>
+    <targetProducts>
+      <productFamily>RA</productFamily>
+      <productSeries>RA2, RA4, RA6, RA8</productSeries>
+      <supportedDevices>
+        <device>
+          <family>RA</family>
+          <series>RA2</series>
+          <group>RA2E3</group>
+        </device>
+        <device>
+          <family>RA</family>
+          <series>RA4</series>
+          <group>RA4E2</group>
+        </device>
+        <device>
+          <family>RA</family>
+          <series>RA6</series>
+          <group>RA6E2</group>
+        </device>
+        <device>
+          <family>RA</family>
+          <series>RA8</series>
+          <group>RA8E1</group>
+        </device>
+      </supportedDevices>
+    </targetProducts>
+    <targetMarkets>
+      <market>Industrial IoT</market>
+      <market>Smart Buildings</market>
+      <market>Healthcare</market>
+      <market>Consumer Electronics</market>
+      <market>Asset Monitoring</market>
+    </targetMarkets>
+    <endApplications>
+      <application>Machine Condition Monitoring</application>
+      <application>Vibration Sensing</application>
+      <application>Event-Triggered Maintenance Alerts</application>
+      <application>Occupancy Detection</application>
+      <application>Lighting Automation</application>
+      <application>Security Systems</application>
+      <application>Patient Activity Monitoring</application>
+      <application>Wearable Health Devices</application>
+      <application>Fall Detection Systems</application>
+      <application>Gesture-Based Controls</application>
+      <application>Smart Appliances</application>
+      <application>Motion-Enabled User Interfaces</application>
+      <application>Theft Detection</application>
+      <application>Shock Monitoring</application>
+      <application>Movement Tracking</application>
+    </endApplications>
+    <functionalTags>
+      <tag>Interrupt-Driven I2C Control</tag>
+      <tag>Event-Driven Motion Detection</tag>
+      <tag>Sensor Interrupt Handling</tag>
+      <tag>I2C Read</tag>
+      <tag>I2C Write</tag>
+      <tag>Multi-Byte I2C Transactions</tag>
+      <tag>I2C Bus Error Detection</tag>
+      <tag>I2C Bus Recovery</tag>
+      <tag>External IRQ</tag>
+      <tag>FreeRTOS/Bare Metal</tag>
+      <tag>UART Event Logging</tag>
+      <tag>Sensor Status Monitoring</tag>
+      <tag>Low-Power Sensing</tag>
+    </functionalTags>
+    <hardwareInterfaces>
+      <requiredPeripherals>
+        <peripheral>I2C Controller (r_iic_b_master/r_iic_master)</peripheral>
+        <peripheral>External Interrupt Controller (r_icu)</peripheral>
+        <peripheral>I/O Port (r_ioport)</peripheral>
+        <peripheral>UART for demo logging</peripheral>
+      </requiredPeripherals>
+      <inputSignals>
+        <signal>Sensor interrupt request</signal>
+        <signal>I2C SDA bidirectional data</signal>
+      </inputSignals>
+      <outputSignals>
+        <signal>I2C SCL clock</signal>
+        <signal>I2C SDA bidirectional data</signal>
+        <signal>UART demo log output</signal>
+      </outputSignals>
+      <connectedDevices>
+        <device>QCIOT motion sensor Pmod QCIOT-ICM42671POCZ</device>
+      </connectedDevices>
+    </hardwareInterfaces>
+  </discoveryMetadata>
+  <descriptiveMetadata>
+    <anatomicalMetadata>
+      <identity>
+        <name>I2C Sensor Control Interrupt Driven </name>
+        <shortName>rs_i2c_if</shortName>
+        <category>Communications and Sensing</category>
+        <pesType>Reusable use-case-specific reference source code</pesType>
+      </identity>
+      <description>
+        <summary>I2C Sensor Control Interrupt Driven software building block</summary>
+      </description>
+      <classification>
+        <domain>Embedded Sensor Communication</domain>
+        <technology>I2C, External IRQ, FreeRTOS, Bare Metal</technology>
+        <subCategory>Interrupt-Driven Motion Sensing</subCategory>
+      </classification>	  
+	<supportedBoards>
+		<board>
+			<name>FPB-RA2E3</name>
+			<projectDirectory>I2C_Sensor_Control_Int_Driven_FPB_RA2E3</projectDirectory>
+			<toolchain >clang_arm</toolchain>
+			<toolchainVersion>21.1.1</toolchainVersion>
+			<artifactVersion>fsp_6.5.0</artifactVersion>
+			<projectType>EXAMPLE</projectType>
+			<projectSourceType>CMAKE</projectSourceType>
+		</board>		
+		<board>
+			<name>FPB-RA4E2</name>
+			<projectDirectory>I2C_Sensor_Control_Int_Driven_FPB_RA4E2</projectDirectory>
+			<toolchain >clang_arm</toolchain>
+			<toolchainVersion>21.1.1</toolchainVersion>
+			<artifactVersion>fsp_6.5.0</artifactVersion>
+			<projectType>EXAMPLE</projectType>
+			<projectSourceType>CMAKE</projectSourceType>
+		</board>	
+		<board>
+			<name>FPB-RA6E2</name>
+			<projectDirectory>I2C_Sensor_Control_Int_Driven_FPB_RA6E2</projectDirectory>
+			<toolchain >clang_arm</toolchain>
+			<toolchainVersion>21.1.1</toolchainVersion>
+			<artifactVersion>fsp_6.5.0</artifactVersion>
+			<projectType>EXAMPLE</projectType>
+			<projectSourceType>CMAKE</projectSourceType>
+		</board>		
+	</supportedBoards>
+      <dependencies>
+        <dependency>Renesas Flexible Software Package (FSP) v6.5.0</dependency>
+        <dependency>FreeRTOS/Bare Metal</dependency>
+        <dependency>r_iic_b_master/r_iic_master</dependency>
+        <dependency>r_icu</dependency>
+        <dependency>r_ioport</dependency>
+        <dependency>rm_freertos_port</dependency>
+        <dependency>Visual Studio Code development environment</dependency>
+      </dependencies>
+      <hardwareRequirements>
+        <requirement>One supported FPB-RA board</requirement>
+        <requirement>QCIOT motion sensor Pmod QCIOT-ICM42671POCZ</requirement>
+        <requirement>I2C SDA and SCL connections with pull-up resistors as required by the hardware design</requirement>
+        <requirement>External interrupt connection from the sensor to an RA MCU IRQ input</requirement>
+        <requirement>UART connection for demonstration logging and monitoring</requirement>
+      </hardwareRequirements>
+      <artifacts>
+        <artifact>SBB reusable source and public header files</artifact>
+        <artifact>Board-specific preset/reference configuration files</artifact>
+        <artifact>VS Code AUC demonstration project</artifact>
+        <artifact>Fully configured configuration.xml</artifact>
+        <artifact>S-record or Intel HEX binary image</artifact>
+        <artifact>metadata.xml</artifact>
+      </artifacts>
+      <documentation>
+        <document>README.md or HTML project documentation</document>
+        <document>Project description and design flow diagrams</document>
+        <document>Event-driven I2C configuration guidance</document>
+        <document>Motion sensor configuration guidance</document>
+        <document>Future extension guidance for additional I2C channels or sensors</document>
+      </documentation>
+    </anatomicalMetadata>
+    <behavioralMetadata>
+      <capabilities>
+        <capability>Detect sensor-generated motion events using an external interrupt</capability>
+        <capability>Acquire motion data in response to an event rather than continuous polling</capability>
+        <capability>Perform I2C register reads and writes</capability>
+        <capability>Perform multi-byte I2C transactions</capability>
+        <capability>Detect I2C NACK, busy, timeout, parameter, and bus error conditions as defined or required by the design</capability>
+        <capability>Support I2C error recovery as a documented requirement; implementation and validation are not yet evidenced</capability>
+        <capability>Start and stop motion-sensor measurement</capability>
+        <capability>Configure supported motion-sensor parameters</capability>
+        <capability>Provide UART event logging and sensor-status monitoring in the demonstration application</capability>
+      </capabilities>
+      <publicInterfaces>
+        <interface>rs_i2c_if_ctrl_Open(rs_i2c_if_ctrl_t * const p_api_ctrl, rs_i2c_if_cfg_t const * const p_cfg)</interface>
+        <interface>rs_i2c_if_ctrl_Close(rs_i2c_if_ctrl_t * const p_api_ctrl)</interface>
+        <interface>rs_i2c_if_ctrl_Read(rs_i2c_if_ctrl_t * const p_api_ctrl, uirs_i2c_if_ctrl_Read(rs_i2c_if_ctrl_t * const p_api_ctrl, uint8_t * const p_dest, uint32_t const bytes)</interface>
+        <interface>rs_i2c_if_ctrl_Write(rs_i2c_if_ctrl_t * const p_api_ctrl, uint8_t * const p_src, uint32_t const bytes)</interface>
+        <interface>rs_i2c_if_ctrl_WriteRead(rs_i2c_if_ctrl_t * const p_api_ctrl, rs_i2c_if_write_read_params_t const write_read_params)</interface>
+        <interface>rs_i2c_if_SensorDataRead(rs_i2c_if_sensor_read_context_t * const  p_context, void const * const p_sensor_instance, void const * const p_interrupt_cfg, external_irq_instance_t const * const p_irq, void * const p_sensor_data, uint32_t timeout_ms)</interface>
+        <interface>rs_i2c_if_SensorConfigGen(rs_i2c_if_instance_t const * const p_src_comms_instance, rm_icm42670_instance_t const * const p_src_sensor_instance, external_irq_instance_t const * const p_src_irq_instance, rs_i2c_if_sensor_ctrl_t * const p_dst)</interface>
+        <interface>rs_irs_i2c_if_SensorConfigCheck( rs_i2c_if_instance_t const * const p_src_comms_instance, rm_icm42670_instance_t const * const p_src_sensor_instance, external_irq_instance_t const * const p_src_irq_instance, rs_i2c_if_sensor_ctrl_t const * const p_dst)</interface>
+      </publicInterfaces>
+      <configuration>
+        <parameter>Selected RA board and target device</parameter>
+        <parameter>I2C controller instance and channel</parameter>
+        <parameter>I2C device address</parameter>
+        <parameter>I2C transaction timeout</parameter>
+        <parameter>External IRQ channel, polarity, and priority</parameter>
+        <parameter>Sensor acceleration range</parameter>
+        <parameter>Sensor gyroscope range</parameter>
+        <parameter>Sensor output data rate</parameter>
+        <parameter>Motion threshold and detection sensitivity, where supported by the sensor</parameter>
+        <parameter>Sampling configuration</parameter>
+        <parameter>RS_I2C_IF_CFG_PRESET_FPB_RA4E2_FPB_RA6E2, RS_I2C_IF_CFG_PRESET_FPB_RA2E3 build-time selection</parameter>
+        <parameter>UART baud rate for the demonstration application</parameter>
+      </configuration>
+      <executionModel>
+        <initialization>Open the configured I2C and external interrupt modules, bind the configured target devices, and establish the configured sensor state. Exact initialization order and error-recovery behavior are not yet fully documented.</initialization>
+        <runtimeBehavior>A sensor event is intended to assert an external interrupt. Processing is intended to be event-driven in a FreeRTOS context and to initiate I2C data acquisition without continuous polling. ISR responsibilities, deferred-processing signaling, asynchronous I2C completion, timeout handling, event coalescing</runtimeBehavior>
+      </executionModel>
+      <useCases>
+        <useCase>Machine condition monitoring</useCase>
+        <useCase>Vibration sensing</useCase>
+        <useCase>Event-triggered maintenance alerts</useCase>
+        <useCase>Occupancy detection</useCase>
+        <useCase>Lighting automation</useCase>
+        <useCase>Security systems</useCase>
+        <useCase>Patient activity monitoring</useCase>
+        <useCase>Wearable health devices</useCase>
+        <useCase>Fall detection</useCase>
+        <useCase>Gesture-based controls</useCase>
+        <useCase>Smart appliances</useCase>
+        <useCase>Motion-enabled user interfaces</useCase>
+        <useCase>Theft detection</useCase>
+        <useCase>Shock monitoring</useCase>
+        <useCase>Movement tracking</useCase>
+      </useCases>
+    </behavioralMetadata>
+    <performanceMetadata>
+      <performanceCharacteristics>
+      </performanceCharacteristics>
+      <resources>
+        <resource>One I2C master peripheral instance</resource>
+        <resource>One or more external IRQ channels, depending on the configured sensor topology</resource>
+        <resource>I/O port resources for I2C and interrupt pins</resource>
+        <resource>FreeRTOS task, synchronization, or notification resources; exact allocation not yet documented</resource>
+        <resource>UART peripheral for demonstration logging; kept outside the reusable SBB core</resource>
+        <resource>No dynamic memory allocation is permitted by the SBB engineering guideline; implementation compliance is not yet verifiable without source</resource>
+      </resources>
+      <validation>
+        <validationCase>
+        </validationCase>
+      </validation>
+    </performanceMetadata>
+  </descriptiveMetadata>
+</pesMetadata>
