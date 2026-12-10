@@ -118,6 +118,9 @@ body:
             The repository has an examples/vscode directory with files in it.
           required: true 
           
+        - label: >
+            The repository has a doc or docs directory.
+          required: true 
           
   - type: textarea
     id: additional-information
