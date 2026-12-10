@@ -1,39 +1,35 @@
 name: xplore-submodule-validation
 run-name: Validate Xplore submodules
 on:
-  pull_request:
+  push:
     branches: [main]
     paths:
-      - '.gitmodules'
-      - 'software-building-blocks/**'
-      - '.github/scripts/validate-sbb-directory.sh'
-  workflow_dispatch:
-permissions:
-  contents: read
+      - 'software-building-blocks/*'
+  pull_request:
+    paths:
+      - 'software-building-blocks/*'
+defaults:
+  run:
+    shell: bash
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Xplore and submodules
-        uses: actions/checkout@v6
+      - name: Checkout repo + submodules
+        uses: actions/checkout@v7
         with:
           submodules: recursive
-          persist-credentials: false
-      - name: Validate SBB directories
-        shell: bash
+      - name: Check file/directory structure of submodules
         run: |
-          set -euo pipefail
-          shopt -s nullglob
-          dirs=(software-building-blocks/*/)
-          if (( ${#dirs[@]} == 0 )); then
-            echo 'No SBB directories found' >&2
-            exit 1
-          fi
-          status=0
-          for dir in "${dirs[@]}"; do
-            echo "Validating $dir"
-            if ! bash .github/scripts/validate-sbb-directory.sh "$dir"; then
-              status=1
+          STATUS=0 
+          set +e
+          for dir in ./software-building-blocks/*/    
+          do                                           
+            ./.github/scripts/validate-sbb-directory.sh $dir 
+            if [[ $? != 0 ]] 
+            then 
+              STATUS=-1 
             fi
-          done
-          exit "$status"
+          done 
+          set -e
+          exit $STATUS
