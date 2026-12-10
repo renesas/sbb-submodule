@@ -26,3 +26,7 @@
 	path = software-building-blocks/baremetal-user-defined-isr
 	url = https://github.com/renesas/baremetal-user-defined-isr.git
 	branch = release
+[submodule "software-building-blocks/icu-ext-irq"]
+	path = software-building-blocks/icu-ext-irq
+	url = https://github.com/renesas/icu-ext-irq.git
+	branch = release
