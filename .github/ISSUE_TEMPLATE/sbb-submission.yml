@@ -112,7 +112,12 @@ body:
 
         - label: >
             The repository includes documentation describing how to use the SBB.
+          required: true
+          
+        - label: >
+            The repository has an examples/vscode directory with files in it.
           required: true 
+          
           
   - type: textarea
     id: additional-information
