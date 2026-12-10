@@ -30,3 +30,7 @@
 	path = software-building-blocks/icu-ext-irq
 	url = https://github.com/renesas/icu-ext-irq.git
 	branch = release
+[submodule "software-building-blocks/cac_clock_freq_accuracy"]
+	path = software-building-blocks/cac_clock_freq_accuracy
+	url = https://github.com/renesas/cac_clock_freq_accuracy.git
+	branch = release
