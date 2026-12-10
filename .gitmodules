@@ -2,3 +2,7 @@
 	path = software-building-blocks/smooth-lighting
 	url = https://github.com/renesas/smooth-lighting.git
 	branch = public-main
+[submodule "software-building-blocks/i2c-control-interrupt-driven"]
+	path = software-building-blocks/i2c-control-interrupt-driven
+	url = https://github.com/renesas/i2c-control-interrupt-driven.git
+	branch = public-main
