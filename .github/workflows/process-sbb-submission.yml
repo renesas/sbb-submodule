@@ -1,14 +1,10 @@
 # Install as .github/workflows/process-sbb-submission.yml in renesas/xplore.
-# Maintainer starts this workflow manually with the approved issue number.
+# Maintainer approval is represented by applying the sbb-approved label.
 name: Create SBB submodule PR
 
 on:
-  workflow_dispatch:
-    inputs:
-      issue_number:
-        description: 'Approved SBB submission issue number'
-        required: true
-        type: number
+  issues:
+    types: [labeled]
 
 permissions:
   actions: write
@@ -17,16 +13,20 @@ permissions:
   issues: read
 
 concurrency:
-  group: sbb-submission-${{ inputs.issue_number }}
+  group: sbb-submission-${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
   create-submodule-pr:
+    if: >-
+      github.event.label.name == 'sbb-approved' &&
+      contains(github.event.issue.labels.*.name, 'sbb-submission') &&
+      github.event.issue.state == 'open'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
-      ISSUE_NUMBER: ${{ inputs.issue_number }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
       APPROVER: ${{ github.actor }}
       REPO: ${{ github.repository }}
       BASE_BRANCH: main
@@ -43,7 +43,7 @@ jobs:
           esac
 
       - name: Checkout Xplore main
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           ref: main
           persist-credentials: true
@@ -57,23 +57,10 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import json, os, re, subprocess, urllib.parse
+          from pathlib import Path
 
-          # Read the issue from GitHub: workflow_dispatch has no event.issue payload.
-          issue_number = os.environ['ISSUE_NUMBER']
-          if not issue_number.isdecimal() or int(issue_number) < 1:
-              raise SystemExit('Invalid issue number')
-          response = subprocess.run(
-              ['gh', 'api', f'repos/{os.environ["REPO"]}/issues/{issue_number}'],
-              capture_output=True, text=True, check=True)
-          issue = json.loads(response.stdout)
-          if 'pull_request' in issue:
-              raise SystemExit('The specified number is a pull request, not an issue')
-          if issue.get('state') != 'open':
-              raise SystemExit('SBB submission issue must be open')
-          labels = {label['name'] for label in issue.get('labels', [])}
-          if 'sbb-submission' not in labels:
-              raise SystemExit('Issue must have the sbb-submission label')
-          body = issue.get('body') or ''
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          body = event['issue'].get('body') or ''
           # GitHub issue forms render each field as a ### heading.
           sections = {}
           matches = list(re.finditer(r'^### ([^\n]+)\s*$', body, re.M))
@@ -180,14 +167,13 @@ jobs:
           gh pr create --repo "$REPO" --base "$BASE_BRANCH" --head "$PR_BRANCH" \
             --title "Add $SBB_NAME SBB submodule" --body-file "$body_file"
 
-      - name: Automatically run Xplore submodule validation
+      - name: Trigger submodule validation automatically
         shell: bash
         env:
           PR_BRANCH: ${{ steps.submission.outputs.pr_branch }}
         run: |
           set -euo pipefail
-          echo "Dispatching validate-xplore-submodules.yml for $PR_BRANCH"
           gh workflow run validate-xplore-submodules.yml \
             --repo "$REPO" \
             --ref "$PR_BRANCH"
-          echo "Validation dispatched for branch: $PR_BRANCH"
+          echo "Validation requested for $PR_BRANCH"
