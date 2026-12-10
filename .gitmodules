@@ -10,3 +10,7 @@
 	path = software-building-blocks/pwm-servo
 	url = https://github.com/renesas/pwm-servo.git
 	branch = public-main
+[submodule "software-building-blocks/MQTT-DA16600"]
+	path = software-building-blocks/MQTT-DA16600
+	url = https://github.com/renesas/MQTT-DA16600.git
+	branch = public-main
