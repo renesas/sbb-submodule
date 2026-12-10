@@ -6,3 +6,7 @@
 	path = software-building-blocks/i2c-control-interrupt-driven
 	url = https://github.com/renesas/i2c-control-interrupt-driven.git
 	branch = public-main
+[submodule "software-building-blocks/pwm-servo"]
+	path = software-building-blocks/pwm-servo
+	url = https://github.com/renesas/pwm-servo.git
+	branch = public-main
