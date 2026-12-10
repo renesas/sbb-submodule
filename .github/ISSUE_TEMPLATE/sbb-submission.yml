@@ -129,6 +129,10 @@ body:
         - label: >
             The repository has a index.html file.
           required: true
+
+        - label: >
+            The repository has a metadata.r365.xml file.
+          required: true
           
   - type: textarea
     id: additional-information
