@@ -66,18 +66,17 @@ body:
     validations:
       required: true
 
-  - type: textarea
+  - type: checkboxes
     id: supported-boards
     attributes:
       label: Supported Boards
-      description: >
-        List the Renesas evaluation boards supported by this SBB.
-      value: |
-        - FPB-RA4E2
-        - FPB-RA6E2
-        - FPB-RA2E3
-    validations:
-      required: true
+      description: Select all Renesas evaluation boards supported by this SBB.
+      options:
+        - label: FPB-RA0L1
+        - label: FPB-RA2E3
+        - label: FPB-RA4E2
+        - label: FPB-RA6E2
+        - label: FPB-RA8E1
 
   - type: dropdown
     id: project-type
