@@ -22,3 +22,7 @@
 	path = software-building-blocks/nfc_doorlock_demo
 	url = https://github.com/renesas/nfc_doorlock_demo.git
 	branch = release
+[submodule "software-building-blocks/baremetal-user-defined-isr"]
+	path = software-building-blocks/baremetal-user-defined-isr
+	url = https://github.com/renesas/baremetal-user-defined-isr.git
+	branch = release
