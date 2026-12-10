@@ -1,35 +1,66 @@
 name: xplore-submodule-validation
-run-name: Validate Xplore submodules
+run-name: Validate Xplore SBB submodules
+
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'software-building-blocks/*'
   pull_request:
     paths:
-      - 'software-building-blocks/*'
+      - 'software-building-blocks/**'
+      - '.gitmodules'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 defaults:
   run:
     shell: bash
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo + submodules
-        uses: actions/checkout@v7
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           submodules: recursive
-      - name: Check file/directory structure of submodules
+          persist-credentials: false
+
+      - name: Select SBBs to validate
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          STATUS=0 
-          set +e
-          for dir in ./software-building-blocks/*/    
-          do                                           
-            bash ./.github/scripts/validate-sbb-directory.sh "$dir" 
-            if [[ $? != 0 ]] 
-            then 
-              STATUS=-1 
+          mkdir -p "$RUNNER_TEMP/sbb-validation"
+          list="$RUNNER_TEMP/sbb-validation/directories.txt"
+          : > "$list"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            git ls-files --stage -- software-building-blocks/ | awk '$1 == "160000" {print $4}' > "$list"
+          else
+            git diff --raw --no-renames "$BASE_SHA" "$HEAD_SHA" -- software-building-blocks/ |               awk '$1 ~ /^:160000/ || $1 ~ /^:000000 160000/ {print $NF}' > "$list"
+          fi
+          sort -u -o "$list" "$list"
+          echo "Selected SBBs:"
+          cat "$list"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+      - name: Validate selected SBBs
+        env:
+          SBB_LIST: ${{ steps.select.outputs.list }}
+        run: |
+          status=0
+          while IFS= read -r dir; do
+            [[ -n "$dir" ]] || continue
+            if [[ ! -d "$dir" ]]; then
+              echo "Skipping removed submodule: $dir"
+              continue
             fi
-          done 
-          set -e
-          exit $STATUS
+            echo "::group::Validate $dir"
+            if ! bash ./.github/scripts/validate-sbb-directory.sh "$dir"; then
+              status=1
+            fi
+            echo "::endgroup::"
+          done < "$SBB_LIST"
+          exit "$status"
