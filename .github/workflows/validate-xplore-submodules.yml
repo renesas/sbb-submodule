@@ -19,48 +19,64 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository and submodules
-        uses: actions/checkout@v6
+      - name: Checkout repository without submodules
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: recursive
-          persist-credentials: false
+          submodules: false
+          persist-credentials: true
 
-      - name: Select SBBs to validate
+      - name: Select SBB submodules
         id: select
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          mkdir -p "$RUNNER_TEMP/sbb-validation"
-          list="$RUNNER_TEMP/sbb-validation/directories.txt"
+          set -euo pipefail
+          list="$RUNNER_TEMP/selected-sbbs.txt"
           : > "$list"
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            git ls-files --stage -- software-building-blocks/ | awk '$1 == "160000" {print $4}' > "$list"
+          if [[ "$EVENT_NAME" == 'workflow_dispatch' ]]; then
+            git ls-files --stage -- software-building-blocks/ |
+              awk '$1 == "160000" {print $4}' > "$list"
           else
-            git diff --raw --no-renames "$BASE_SHA" "$HEAD_SHA" -- software-building-blocks/ |               awk '$1 ~ /^:160000/ || $1 ~ /^:000000 160000/ {print $NF}' > "$list"
+            # Select only gitlinks added or updated by this PR.
+            # The raw diff is reliable for submodule pointer changes.
+            git diff --raw --no-renames "$BASE_SHA" "$HEAD_SHA" -- software-building-blocks/ |
+              awk '($1 == ":000000" || $1 == ":160000") && $2 == "160000" {print $6}' > "$list"
           fi
           sort -u -o "$list" "$list"
-          echo "Selected SBBs:"
+          echo 'Selected submodules:'
           cat "$list"
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
-      - name: Validate selected SBBs
+      - name: Initialize and validate selected SBBs
         env:
           SBB_LIST: ${{ steps.select.outputs.list }}
         run: |
+          set -uo pipefail
           status=0
+          count=0
           while IFS= read -r dir; do
             [[ -n "$dir" ]] || continue
-            if [[ ! -d "$dir" ]]; then
-              echo "Skipping removed submodule: $dir"
+            # Prevent unexpected paths from being passed to Git.
+            if [[ "$dir" != software-building-blocks/* ]]; then
+              echo "Invalid SBB path: $dir" >&2
+              status=1
               continue
             fi
             echo "::group::Validate $dir"
-            if ! bash ./.github/scripts/validate-sbb-directory.sh "$dir"; then
+            if ! git submodule update --init --recursive -- "$dir"; then
+              echo "Failed to initialize $dir" >&2
+              status=1
+            elif ! bash ./.github/scripts/validate-sbb-directory.sh "$dir"; then
               status=1
             fi
-            echo "::endgroup::"
+            count=$((count + 1))
+            echo '::endgroup::'
           done < "$SBB_LIST"
+          echo "Selected $count SBB(s)."
+          if [[ "$count" -eq 0 ]]; then
+            echo 'No added or updated SBB submodule pointers to validate.'
+          fi
           exit "$status"
