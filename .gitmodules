@@ -18,3 +18,7 @@
 	path = software-building-blocks/i2c-poll-mode-controller
 	url = https://github.com/renesas/i2c-poll-mode-controller.git
 	branch = release
+[submodule "software-building-blocks/nfc_doorlock_demo"]
+	path = software-building-blocks/nfc_doorlock_demo
+	url = https://github.com/renesas/nfc_doorlock_demo.git
+	branch = release
