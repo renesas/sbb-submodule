@@ -112,19 +112,7 @@ body:
 
         - label: >
             The repository includes documentation describing how to use the SBB.
-          required: true
-          
-        - label: >  
-            The repository has examples/vscode directory with files in it
-          required: true
-          
-          - label: >  
-            The repository has a doc or docs directory
           required: true 
-          
-          - label: >  
-            The repository has LICENSE
-          required: true
           
   - type: textarea
     id: additional-information
