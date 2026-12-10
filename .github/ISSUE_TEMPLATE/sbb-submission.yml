@@ -51,7 +51,7 @@ body:
       label: Xplore Submodule Directory
       description: >
         Requested directory under software-building-blocks.
-      placeholder: "software-building-blocks/smooth-lighting"
+       value: "software-building-blocks/smooth-lighting"
     validations:
       required: true
 
@@ -72,7 +72,8 @@ body:
       label: Supported Boards
       description: >
         List the Renesas evaluation boards supported by this SBB.
-      placeholder: |
+        value: |
+        - FPB-RA2E3
         - FPB-RA4E2
         - FPB-RA6E2
     validations:
@@ -103,18 +104,15 @@ body:
           required: true
 
         - label: >
-            The release branch exists and contains
-            the intended SBB version.
+            The release branch exists and contains the intended SBB version.
           required: true
 
         - label: >
-            The repository contains the required
-            SBB directory structure.
+            The repository contains the required SBB directory structure.
           required: true
 
         - label: >
-            The repository includes documentation
-            describing how to use the SBB.
+            The repository includes documentation describing how to use the SBB.
           required: true
 
   - type: textarea
