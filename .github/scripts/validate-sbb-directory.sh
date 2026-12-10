@@ -30,4 +30,3 @@ elif ! find "$SUBMODULE_DIR/examples/vscode" -type f -name '*.hex' -print -quit 
   status=1
 fi
 exit "$status"
-
