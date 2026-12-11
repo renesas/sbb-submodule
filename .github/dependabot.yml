@@ -7,4 +7,4 @@ updates:
       cronjob: "0 7 * * *"
     cooldown:
       default-days: 0
-    open-pull-requests-limit: 502
+    open-pull-requests-limit: 500
