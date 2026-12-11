@@ -77,7 +77,19 @@ jobs:
                   raise SystemExit(f'Field must be one line: {key}')
               return value
 
-          name = required('SBB Name')
+          name = required('SBB Repo Name')
+          marketing_name = required('SBB Marketing Name')
+          document_url = required('GitHub.io Document URL')
+          description = sections.get('SBB Description', '').strip()
+          project_type = required('Project Source Type')
+          if project_type not in ('CMAKE', 'RASC_CMAKE', 'Other'):
+              raise SystemExit('Invalid project source type')
+          boards = re.findall(r'^- \[x\] (FPB-RA(?:0L1|2E3|4E2|6E2|8E1))$', sections.get('Supported Boards', ''), re.M | re.I)
+          if not description or description == '_No response_':
+              raise SystemExit('Missing SBB Description')
+          doc_parsed = urllib.parse.urlsplit(document_url)
+          if doc_parsed.scheme != 'https' or doc_parsed.hostname != 'renesas.github.io' or doc_parsed.username or doc_parsed.password or doc_parsed.port:
+              raise SystemExit('Documentation URL must use https://renesas.github.io/')
           url = required('GitHub Repository URL')
           branch = required('Release Branch')
           directory = required('Xplore Submodule Directory')
@@ -108,6 +120,12 @@ jobs:
           if result.returncode or not result.stdout.strip():
               raise SystemExit(f'Cannot access release branch {branch} at {canonical_url}')
 
+          # Keep all user-provided text out of shell interpolation.
+          metadata = {'marketing_name': marketing_name, 'document_url': document_url,
+                      'description': description, 'project_type': project_type,
+                      'boards': boards,
+                      'additional': sections.get('Additional Information', '').strip()}
+          Path('/tmp/sbb-submission-details.json').write_text(json.dumps(metadata))
           outputs = {
               'name': name, 'url': canonical_url, 'branch': branch,
               'directory': directory,
@@ -157,7 +175,21 @@ jobs:
             printf -- '- SBB: `%s`\n' "$SBB_NAME"
             printf -- '- Repository: %s\n' "$SBB_URL"
             printf -- '- Release branch: `%s`\n' "$SBB_BRANCH"
-            printf -- '- Target: `%s`\n\n' "$SBB_DIRECTORY"
+              printf -- '- Target: `%s`\n' "$SBB_DIRECTORY"
+            python3 - <<'PYDETAILS'
+          import json
+          from pathlib import Path
+          d = json.loads(Path('/tmp/sbb-submission-details.json').read_text())
+          with open('/tmp/sbb-pr-details.md', 'w') as f:
+              for label, key in [('Marketing name', 'marketing_name'), ('Documentation', 'document_url'), ('Project type', 'project_type')]:
+                  print(f'- {label}: {d[key]}', file=f)
+              print('- Supported boards: ' + (', '.join(d['boards']) or 'None selected'), file=f)
+              print('\n### Description\n', d['description'], file=f)
+              if d['additional'] and d['additional'] != '_No response_':
+                  print('\n### Additional information\n', d['additional'], file=f)
+          PYDETAILS
+            cat /tmp/sbb-pr-details.md
+              printf '\n'
             printf '## Maintainer checklist\n\n'
             printf -- '- [ ] Review repository provenance and contents\n'
             printf -- '- [ ] Verify metadata.r365.xml and project directories\n'
