@@ -54,3 +54,7 @@
 	path = software-building-blocks/audio-playback-pwm
 	url = https://github.com/renesas/audio-playback-pwm.git
 	branch = release
+[submodule "software-building-blocks/smooth-lighting-test"]
+	path = software-building-blocks/smooth-lighting-test
+	url = https://github.com/renesas/smooth-lighting-test.git
+	branch = main
