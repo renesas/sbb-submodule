@@ -33,11 +33,18 @@ jobs:
           submodules: false
 
       - name: Prepare website files
+        shell: bash
         run: |
+          set -euo pipefail
+          test -f index.html || { echo '::error::index.html not found'; exit 1; }
+          test -f projects.html || { echo '::error::index.html not found'; exit 1; }
+          test -d media || { echo '::error::media directory not found'; exit 1; }
           mkdir -p _site
           cp index.html projects.html _site/
           cp -R media _site/
-
+          echo 'Pages artifact contents:'
+          find _site -type f -print
+          
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6
 
