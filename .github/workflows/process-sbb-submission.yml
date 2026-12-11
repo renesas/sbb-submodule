@@ -5,6 +5,12 @@ name: Create SBB submodule PR
 on:
   issues:
     types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Approved SBB submission issue number
+        required: true
+        type: number
 
 permissions:
   contents: write
@@ -12,25 +18,39 @@ permissions:
   issues: read
 
 concurrency:
-  group: sbb-submission-${{ github.event.issue.number }}
+  group: sbb-submission-${{ github.event.issue.number || inputs.issue_number }}
   cancel-in-progress: false
 
 jobs:
   create-submodule-pr:
     if: >-
-      github.event.label.name == 'sbb-approved' &&
-      contains(github.event.issue.labels.*.name, 'sbb-submission') &&
-      github.event.issue.state == 'open'
+      (github.event_name == 'workflow_dispatch' || github.event.label.name == 'sbb-approved') &&
+      (github.event_name == 'workflow_dispatch' || (contains(github.event.issue.labels.*.name, 'sbb-submission') && github.event.issue.state == 'open'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
-      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
       APPROVER: ${{ github.actor }}
       REPO: ${{ github.repository }}
       BASE_BRANCH: main
 
     steps:
+      - name: Load approved issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
+          gh api "repos/$REPO/issues/$ISSUE_NUMBER" > /tmp/sbb-issue.json
+          python3 - <<'PYISSUE'
+          import json
+          from pathlib import Path
+          issue=json.loads(Path('/tmp/sbb-issue.json').read_text())
+          labels={x['name'] for x in issue['labels']}
+          if issue['state'] != 'open' or not {'sbb-submission','sbb-approved'} <= labels or 'pull_request' in issue:
+              raise SystemExit('Issue must be an open approved SBB submission')
+          PYISSUE
+
       - name: Verify approver has write access
         shell: bash
         run: |
@@ -60,8 +80,8 @@ jobs:
           import json, os, re, subprocess, urllib.parse
           from pathlib import Path
 
-          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
-          body = event['issue'].get('body') or ''
+          issue = json.loads(Path('/tmp/sbb-issue.json').read_text())
+          body = issue.get('body') or ''
           # GitHub issue forms render each field as a ### heading.
           sections = {}
           matches = list(re.finditer(r'^### ([^\n]+)\s*$', body, re.M))
