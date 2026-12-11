@@ -1,8 +1,8 @@
 name: "SBB Submission Request"
 
 description: >
-  Request to add a Software Building Block (SBB)
-  repository as a Git submodule in Xplore.
+  Request to add a new Software Building Block (SBB)
+  repository as a submodule in the xplore GitHub repository.
 
 title: "[SBB Submission]: "
 
@@ -19,8 +19,8 @@ body:
   - type: input
     id: sbb-name
     attributes:
-      label: SBB Name
-      description: Name of the Software Building Block.
+      label: SBB Repo Name
+      description: Name of the repository in the Renesas organization hosting your Software Building Block.
       placeholder: "smooth-lighting"
     validations:
       required: true
@@ -36,12 +36,31 @@ body:
       required: true
 
   - type: input
+    id: sbb-longname
+    attributes:
+      label: SBB Marketing Name
+      description: Name of the full SBBs title. This should be provided from marketing, or at a minimum approved by marketing.
+      placeholder: "Smooth Lighting Control"
+    validations:
+      required: true
+
+  - type: input
+    id: document-url
+    attributes:
+      label: GitHub.io Document URL
+      description: >
+        Provide the GitHub Pages URL that opens the SBB's documentation as HTML.
+      placeholder: "https://renesas.github.io/smooth-lighting"
+    validations:
+      required: true
+      
+  - type: input
     id: release-branch
     attributes:
       label: Release Branch
       description: >
-        Branch containing the approved SBB release.
-      value: "public-main"
+        GitHub branch that contains the approved SBB release, such as release, main, master, etc.
+      value: "release"
     validations:
       required: true
 
