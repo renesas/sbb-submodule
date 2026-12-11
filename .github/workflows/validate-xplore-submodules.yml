@@ -19,12 +19,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository without submodules
-        uses: actions/checkout@v6
+      - name: Checkout without submodules
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
           submodules: false
-          persist-credentials: true
 
       - name: Select SBB submodules
         id: select
@@ -36,17 +35,15 @@ jobs:
           set -euo pipefail
           list="$RUNNER_TEMP/selected-sbbs.txt"
           : > "$list"
-          if [[ "$EVENT_NAME" == 'workflow_dispatch' ]]; then
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
             git ls-files --stage -- software-building-blocks/ |
               awk '$1 == "160000" {print $4}' > "$list"
           else
-            # Select only gitlinks added or updated by this PR.
-            # The raw diff is reliable for submodule pointer changes.
             git diff --raw --no-renames "$BASE_SHA" "$HEAD_SHA" -- software-building-blocks/ |
               awk '($1 == ":000000" || $1 == ":160000") && $2 == "160000" {print $6}' > "$list"
           fi
           sort -u -o "$list" "$list"
-          echo 'Selected submodules:'
+          echo 'Selected SBBs:'
           cat "$list"
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
@@ -55,28 +52,78 @@ jobs:
           SBB_LIST: ${{ steps.select.outputs.list }}
         run: |
           set -uo pipefail
-          status=0
-          count=0
+          total=0
+          passed=0
+          failed=0
+          results="$RUNNER_TEMP/sbb-results.txt"
+          errors="$RUNNER_TEMP/sbb-errors.txt"
+          : > "$results"
+          : > "$errors"
           while IFS= read -r dir; do
             [[ -n "$dir" ]] || continue
-            # Prevent unexpected paths from being passed to Git.
+            total=$((total + 1))
+            name="${dir##*/}"
+            log="$RUNNER_TEMP/sbb-$total.log"
+            echo "::group::Validating $name"
             if [[ "$dir" != software-building-blocks/* ]]; then
-              echo "Invalid SBB path: $dir" >&2
-              status=1
-              continue
+              echo "Invalid SBB path: $dir" > "$log"
+              result=1
+            elif ! git submodule update --init --recursive -- "$dir"; then
+              echo "$name: failed to initialize submodule." > "$log"
+              result=1
+            elif bash ./.github/scripts/validate-sbb-directory.sh "$dir" > "$log" 2>&1; then
+              result=0
+            else
+              result=1
             fi
-            echo "::group::Validate $dir"
-            if ! git submodule update --init --recursive -- "$dir"; then
-              echo "Failed to initialize $dir" >&2
-              status=1
-            elif ! bash ./.github/scripts/validate-sbb-directory.sh "$dir"; then
-              status=1
+            cat "$log"
+            if [[ "$result" -eq 0 ]]; then
+              echo "PASS: $name"
+              printf 'PASS | %s\n' "$name" >> "$results"
+              passed=$((passed + 1))
+            else
+              echo "FAIL: $name"
+              printf 'FAIL | %s\n' "$name" >> "$results"
+              cat "$log" >> "$errors"
+              failed=$((failed + 1))
             fi
-            count=$((count + 1))
             echo '::endgroup::'
           done < "$SBB_LIST"
-          echo "Selected $count SBB(s)."
-          if [[ "$count" -eq 0 ]]; then
-            echo 'No added or updated SBB submodule pointers to validate.'
+
+          echo '================================'
+          echo 'SBB Validation Summary'
+          echo '================================'
+          cat "$results"
+          echo "Total SBBs: $total"
+          echo "Passed: $passed"
+          echo "Failed: $failed"
+          if [[ "$failed" -gt 0 ]]; then
+            echo ''
+            echo 'Validation Error Details:'
+            cat "$errors"
           fi
-          exit "$status"
+
+          {
+            echo '## SBB Validation Summary'
+            echo "- Total SBBs: **$total**"
+            echo "- Passed: **$passed**"
+            echo "- Failed: **$failed**"
+            echo ''
+            echo '| Result | SBB |'
+            echo '| --- | --- |'
+            while IFS='|' read -r result name; do
+              [[ -n "$result" ]] && echo "| $result | $name |"
+            done < "$results"
+            if [[ "$failed" -gt 0 ]]; then
+              echo ''
+              echo '### Validation Error Details'
+              echo '```text'
+              cat "$errors"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$failed" -gt 0 ]]; then
+            echo "::error::$failed SBB validation(s) failed."
+            exit 1
+          fi
+          echo 'All selected SBBs passed validation.'
