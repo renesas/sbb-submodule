@@ -46,3 +46,7 @@
 	path = software-building-blocks/dac12-adc-output
 	url = https://github.com/renesas/dac12-adc-output.git
 	branch = release
+[submodule "software-building-blocks/cplusplus-adc-scan"]
+	path = software-building-blocks/cplusplus-adc-scan
+	url = https://github.com/renesas/cplusplus-adc-scan.git
+	branch = release
