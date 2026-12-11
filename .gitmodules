@@ -50,3 +50,7 @@
 	path = software-building-blocks/cplusplus-adc-scan
 	url = https://github.com/renesas/cplusplus-adc-scan.git
 	branch = release
+[submodule "software-building-blocks/audio-playback-pwm"]
+	path = software-building-blocks/audio-playback-pwm
+	url = https://github.com/renesas/audio-playback-pwm.git
+	branch = release
