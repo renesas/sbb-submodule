@@ -78,7 +78,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.R365_GITHUB_APP_ID }}
+          client-id: ${{ vars.R365_GITHUB_APP_CLIENT_ID }}
           private-key: ${{ secrets.R365_GITHUB_APP_PRIVATE_KEY }}
           owner: renesas
           repositories: r365_upload_script
