@@ -39,8 +39,10 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: '.'
-
+          paths:
+            - 'index.html'
+            - 'projects.html'
+            - 'media/'
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
