@@ -103,4 +103,10 @@ done < <(git config -f .gitmodules --name-only --get-regexp '^submodule\..*\.pat
   echo ''
   cat "$summary"
 } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
-[[ "$failed" -eq 0 ]] || echo "::warning::$failed SBB update(s) failed; see failure Issues and run summary."
+if [[ "$failed" -gt 0 ]]; then
+    echo "::error::$failed SBB update(s) failed validation."
+    exit 1
+fi
+
+echo "All checked SBB updates passed validation."
+exit 0
