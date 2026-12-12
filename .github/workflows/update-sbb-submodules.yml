@@ -5,7 +5,7 @@
 name: Check Xplore SBB updates
 on:
   schedule:
-    - cron: '17 7 * * *'
+    - cron: '45 18 * * *'
   workflow_dispatch:
     inputs:
       sbb:
