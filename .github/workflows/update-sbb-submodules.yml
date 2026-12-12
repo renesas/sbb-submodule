@@ -3,7 +3,7 @@
 # with Contents/Pull requests/Issues write access to renesas/xplore.
 # Enable auto-merge and require the 'check' job of xplore-submodule-validation
 # on main. Do NOT allow bypass of that required check.
-name: Update Xplore SBB submodules
+name: UpdateSBB sub modules
 on:
   schedule:
     - cron: '17 7 * * *'
