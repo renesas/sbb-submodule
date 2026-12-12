@@ -7,10 +7,10 @@ fi
 SUBMODULE_DIR="${1%/}"
 BASENAME="$(basename "$SUBMODULE_DIR")"
 status=0
-# Prebuilt index.html OR the standard GitHub Pages build workflow is required.
+# Accept a prebuilt HTML landing page OR the standard Pages deployment workflow.
 if ! find "$SUBMODULE_DIR" -type f -name index.html -print -quit | grep -q . &&
    [[ ! -f "$SUBMODULE_DIR/.github/workflows/build-deploy-doc-page.yml" ]]; then
-  echo "$BASENAME needs index.html or .github/workflows/build-deploy-doc-page.yml."
+  echo "$BASENAME is missing index.html and .github/workflows/build-deploy-doc-page.yml."
   status=1
 fi
 if [[ ! -s "$SUBMODULE_DIR/LICENSE" ]]; then
