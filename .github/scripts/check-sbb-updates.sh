@@ -84,11 +84,37 @@ for key in "${keys[@]}"; do
     fi
     echo "Reusing validated PR #$pr"
   else
-    # Never overwrite an orphan branch automatically; it might contain someone's work.
+    # Orphan automation branch: reuse if it already contains the exact validated gitlink.
+    # If stale, replace ONLY a single-file, automation-authored branch, using a lease.
     if [[ "$branch_exists" == true ]]; then
-      echo "::warning::Branch $branch exists without an open PR. Inspect/delete it manually; no overwrite."
-      ((skipped+=1)); echo '::endgroup::'; continue
+      git fetch -q origin "refs/heads/$branch:refs/remotes/origin/$branch"
+      orphan_sha=$(git rev-parse "refs/remotes/origin/$branch")
+      orphan_files=$(git diff --name-only "origin/$base...$orphan_sha")
+      orphan_link=$(git rev-parse "$orphan_sha:$path" 2>/dev/null || true)
+      orphan_subject=$(git log -1 --format=%s "$orphan_sha")
+      if [[ "$orphan_files" != "$path" || ! "$orphan_link" =~ ^[0-9a-f]{40}$ ||
+            "$orphan_subject" != "Update SBB $name to "* ]]; then
+        echo "::warning::Orphan $branch has unexpected changes; refusing to overwrite."
+        ((skipped+=1)); echo '::endgroup::'; continue
+      fi
+      if [[ "$orphan_link" == "$remote" ]]; then
+        echo "Reusing validated orphan branch $branch at $remote"
+        if ! pr_url=$(gh pr create -R "$repo" --base "$base" --head "$branch" \
+          --title "Update SBB: $name" --body "Validated submodule update to $remote."); then
+          echo "::error::Cannot create PR for existing branch"; ((failed+=1)); echo '::endgroup::'; continue
+        fi
+        pr="${pr_url##*/}"; ((prs+=1))
+      else
+        echo "Refreshing stale automation branch with lease: $orphan_link -> $remote"
+        # Delete only the remote ref after proving it has not changed, then create
+        # a new update commit below. This avoids clobbering concurrent edits.
+        if ! git push --force-with-lease="refs/heads/$branch:$orphan_sha" origin ":refs/heads/$branch"; then
+          echo "::error::Branch changed concurrently; retry later"; ((failed+=1)); echo '::endgroup::'; continue
+        fi
+        branch_exists=false
+      fi
     fi
+    if [[ -z "$pr" ]]; then
     work=$(mktemp -d)
     # Isolated worktree keeps the scan's checkout unchanged.
     if ! git worktree add -q -b "$branch" "$work" "origin/$base"; then
@@ -106,6 +132,7 @@ for key in "${keys[@]}"; do
       echo "::error::PR creation failed for $name"; ((failed+=1)); echo '::endgroup::'; continue
     fi
     pr="${pr_url##*/}"; ((prs+=1)); echo "Created $pr_url"
+    fi
   fi
 
   if [[ "$repo" == 'renesas/sbb-submodule' ]]; then
