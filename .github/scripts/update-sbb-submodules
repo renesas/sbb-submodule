@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Requires git, gh, python3, timeout and the validated Xplore checkout.
+set -euo pipefail
+export GIT_TERMINAL_PROMPT=0
+repo="${REPO:?}"; base="${DEFAULT_BRANCH:-main}"
+filter="${SBB_FILTER:-}"; dry="${DRY_RUN:-false}"
+passed=0; failed=0; unchanged=0; proposed=0; checked=0
+report="$(mktemp)"; printf '| SBB | Result | Detail |\n|---|---|---|\n' > "$report"
+# Ensure labels exist; this requires Issues write permission.
+if [[ "$dry" != true ]]; then
+  gh label create sbb-auto-update -R "$repo" --color 0e8a16 --description 'Validated existing SBB pointer update' --force >/dev/null
+  gh label create sbb-validation-failed -R "$repo" --color d73a4a --description 'SBB update rejected by validation' --force >/dev/null
+fi
+git config user.name 'xplore-sbb-updater[bot]'
+git config user.email 'xplore-sbb-updater[bot]@users.noreply.github.com'
+# Use the app token only for pushes to Xplore. No credentials are embedded in submodule URLs.
+git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git"
+# Read exact paths and URL values from .gitmodules, not untrusted Issue input.
+while IFS= read -r key; do
+  section="${key%.path}"
+  path="$(git config -f .gitmodules --get "$key")"
+  [[ "$path" == software-building-blocks/* ]] || continue
+  [[ "$path" != *'..'* && "$path" != *$'\n'* ]] || continue
+  name="${path#software-building-blocks/}"
+  [[ -z "$filter" || "$filter" == "$name" ]] || continue
+  # Require a registered gitlink (never add new SBBs from this workflow).
+  old="$(git ls-files --stage -- "$path" | awk '$1=="160000" {print $2}')"
+  [[ "$old" =~ ^[0-9a-f]{40}$ ]] || continue
+  url="$(git config -f .gitmodules --get "${section}.url")"
+  branch="$(git config -f .gitmodules --get "${section}.branch" || true)"
+  [[ -n "$branch" && "$branch" != '.' ]] || branch="main"
+  # Restrict automatic updates to GitHub HTTPS repositories.
+  if [[ ! "$url" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$ ]] ||
+     [[ ! "$branch" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+    printf '| %s | SKIP | Unsupported URL or branch |\n' "$name" >> "$report"
+    continue
+  fi
+  checked=$((checked+1))
+  remote="$(timeout 30 git ls-remote "$url" "refs/heads/$branch" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+  if [[ ! "$remote" =~ ^[0-9a-f]{40}$ ]]; then
+    failed=$((failed+1)); reason="Cannot resolve $url branch $branch"
+  elif [[ "$remote" == "$old" ]]; then
+    unchanged=$((unchanged+1)); printf '| %s | UNCHANGED | %s |\n' "$name" "${old:0:12}" >> "$report"; continue
+  else
+    reason=''
+    # Validate the proposed SHA, not the old pinned SHA.
+    tmp="$(mktemp -d)"
+    if timeout 180 git clone -q --depth 1 --branch "$branch" "$url" "$tmp/sbb" &&
+       [[ "$(git -C "$tmp/sbb" rev-parse HEAD)" == "$remote" ]] &&
+       bash .github/scripts/validate-sbb-directory.sh "$tmp/sbb" > "$tmp/validation.log" 2>&1; then
+      passed=$((passed+1))
+    else
+      failed=$((failed+1)); reason="Validation failed or remote moved: $url@$remote"; [[ ! -f "$tmp/validation.log" ]] || reason="$(tr "\n" ";" < "$tmp/validation.log" | cut -c 1-350)"
+      cat "$tmp/validation.log" 2>/dev/null || true
+    fi
+    rm -rf "$tmp"
+  fi
+  if [[ -n "$reason" ]]; then
+    printf '| %s | FAIL | %s |\n' "$name" "$reason" >> "$report"
+    if [[ "$dry" != true ]]; then
+      title="[SBB validation failed] $name"
+      body="Update rejected for $path. Current SHA: $old. Candidate SHA: ${remote:-unavailable}. Reason: $reason. Workflow: https://github.com/$repo/actions/runs/${GITHUB_RUN_ID:-0}"
+      number="$(gh issue list -R "$repo" --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)"
+      if [[ -n "$number" ]]; then
+        gh issue comment "$number" -R "$repo" --body "$body"
+      else
+        gh issue create -R "$repo" --title "$title" --body "$body" --label sbb-validation-failed ||
+          gh issue create -R "$repo" --title "$title" --body "$body"
+      fi
+    fi
+    continue
+  fi
+  printf '| %s | PASS | %s to %s |\n' "$name" "${old:0:12}" "${remote:0:12}" >> "$report"
+  [[ "$dry" == true ]] && continue
+  safe="$(printf '%s' "$name" | tr -c 'A-Za-z0-9._-' '-')"
+  update_branch="automation/sbb-${safe}"
+  # Do not overwrite a pending update PR; retry on the next scan after merge.
+  existing="$(gh pr list -R "$repo" --state open --head "$update_branch" --json number --jq '.[0].number // empty')"
+  [[ -z "$existing" ]] || { echo "Pending PR #$existing for $name"; continue; }
+  git checkout -q -B "$update_branch" "origin/$base"
+  git update-index --add --cacheinfo "160000,$remote,$path"
+  git commit -qm "Update SBB $name to ${remote:0:12}"
+  git push -q origin "HEAD:refs/heads/$update_branch"
+  pr="$(gh pr create -R "$repo" --base "$base" --head "$update_branch" \
+    --title "Update SBB: $name" \
+    --body "Automated existing-submodule update: $path from $old to $remote. Pre-validation passed. Required PR checks must pass before merging." \
+    --label sbb-auto-update)"
+  # GitHub enforces the required PR check; --admin is intentionally NOT used.
+  gh pr merge "$pr" -R "$repo" --auto --squash --delete-branch
+  proposed=$((proposed+1))
+  git checkout -q "$base"
+done < <(git config -f .gitmodules --name-only --get-regexp '^submodule\..*\.path$')
+{
+  echo '## Xplore SBB update scan'
+  echo "Checked: $checked | Unchanged: $unchanged | Passed: $passed | Failed: $failed | PRs created: $proposed"
+  cat "$report"
+} >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+[[ "$failed" -eq 0 ]] || echo "::warning::$failed SBB update(s) failed validation; see summary and Issues."
