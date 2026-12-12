@@ -1,0 +1,43 @@
+# Xplore: daily/manual SBB pointer updates. Existing submodules only.
+# Required setup: XPLORE_BOT_TOKEN repository secret containing a fine-grained PAT
+# with Contents/Pull requests/Issues write access to renesas/xplore.
+# Enable auto-merge and require the 'check' job of xplore-submodule-validation
+# on main. Do NOT allow bypass of that required check.
+name: Update Xplore SBB submodules
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+    inputs:
+      sbb:
+        description: 'Optional SBB directory name (blank = all)'
+        required: false
+        type: string
+      dry_run:
+        description: 'Detect and validate only; do not create PRs/issues'
+        required: false
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: xplore-sbb-update
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+      - name: Scan, validate and propose updates
+        env:
+          GH_TOKEN: ${{ secrets.XPLORE_BOT_TOKEN }}
+          SBB_FILTER: ${{ inputs.sbb || '' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash .github/scripts/update-xplore-submodules.sh
