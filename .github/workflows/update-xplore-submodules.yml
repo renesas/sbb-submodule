@@ -1,0 +1,44 @@
+# Xplore/SBB test scanner. Default to dry run for scheduled executions.
+# To test a real PR + immediate merge, manually run with dry_run unchecked
+# in renesas/sbb-submodule ONLY. No auto-merge outside that test repository.
+name: Check Xplore SBB updates
+on:
+  schedule:
+    - cron: '45 18 * * *'
+  workflow_dispatch:
+    inputs:
+      sbb:
+        description: 'Optional SBB directory name (blank checks all)'
+        required: false
+        type: string
+      dry_run:
+        description: 'Validate only: no Issues, pushes, PRs, or merges'
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+concurrency:
+  group: xplore-sbb-update
+  cancel-in-progress: false
+jobs:
+  check-updates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - name: Checkout repository without submodules
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+      - name: Check candidate SBB updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          SBB_FILTER: ${{ inputs.sbb || '' }}
+          # toJSON converts boolean false to the nonempty string 'false'.
+          # Scheduled events always default to safe dry-run mode.
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || 'true' }}
+        run: bash .github/scripts/check-sbb-updates.sh
