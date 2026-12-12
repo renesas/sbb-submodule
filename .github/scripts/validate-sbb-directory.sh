@@ -7,8 +7,10 @@ fi
 SUBMODULE_DIR="${1%/}"
 BASENAME="$(basename "$SUBMODULE_DIR")"
 status=0
-if ! find "$SUBMODULE_DIR" -type f -name index.html -print -quit | grep -q .; then
-  echo "$BASENAME doesn't have an index.html file."
+# Prebuilt index.html OR the standard GitHub Pages build workflow is required.
+if ! find "$SUBMODULE_DIR" -type f -name index.html -print -quit | grep -q . &&
+   [[ ! -f "$SUBMODULE_DIR/.github/workflows/build-deploy-doc-page.yml" ]]; then
+  echo "$BASENAME needs index.html or .github/workflows/build-deploy-doc-page.yml."
   status=1
 fi
 if [[ ! -s "$SUBMODULE_DIR/LICENSE" ]]; then
