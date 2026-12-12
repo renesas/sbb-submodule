@@ -1,161 +1,125 @@
 #!/usr/bin/env bash
-# Xplore SBB update scanner: validate before PR; dry-run defaults to true.
-# Immediate merge is allowed ONLY in renesas/sbb-submodule, for testing.
-# Expected environment: REPO, BASE_BRANCH, SBB_FILTER, DRY_RUN, GH_TOKEN.
-set -euo pipefail
-export GIT_TERMINAL_PROMPT=0
+# Check existing SBB submodules, validate updates, and manage update PRs.
+# Immediate merge is restricted to renesas/sbb-submodule (test repository).
+set -Eeuo pipefail
 
 repo="${REPO:-${GITHUB_REPOSITORY:-}}"
 base="${BASE_BRANCH:-main}"
-filter="${SBB_FILTER:-}"
 dry="${DRY_RUN:-true}"
+filter="${SBB_FILTER:-}"
+validator="${SBB_VALIDATOR:-.github/scripts/validate-sbb-directory.sh}"
+[[ -n "$repo" ]] || { echo '::error::REPO is required'; exit 1; }
+[[ "$dry" == true || "$dry" == false ]] || { echo '::error::DRY_RUN must be true or false'; exit 1; }
+[[ -n "${GH_TOKEN:-}" ]] || { echo '::error::GH_TOKEN is required'; exit 1; }
+[[ -f "$validator" ]] || { echo "::error::Missing validator: $validator"; exit 1; }
 
-[[ -n "$repo" ]] || { echo '::error::REPO or GITHUB_REPOSITORY must be set'; exit 1; }
-[[ "$dry" == true || "$dry" == false ]] || { echo "::error::Invalid DRY_RUN value: $dry"; exit 1; }
-[[ -z "$filter" || "$filter" =~ ^[A-Za-z0-9._-]+$ ]] || { echo '::error::Invalid SBB_FILTER'; exit 1; }
-[[ "$base" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo '::error::Invalid BASE_BRANCH'; exit 1; }
-[[ -f .gitmodules ]] || { echo '::error::.gitmodules not found'; exit 1; }
-[[ -f .github/scripts/validate-sbb-directory.sh ]] || { echo '::error::SBB validator not found'; exit 1; }
+# Do not let one bad submodule abort the whole scan.
+failed=0; passed=0; unchanged=0; prs=0; merged=0; skipped=0
+summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
+printf '\n## SBB update scan\n\nRepository: `%s` | Dry run: `%s`\n\n' "$repo" "$dry" >> "$summary"
 
-if [[ "$dry" == true ]]; then
-  echo '::notice::DRY RUN: no GitHub Issues, branches, pushes, PRs or merges will be created.'
-else
-  [[ -n "${GH_TOKEN:-}" ]] || { echo '::error::GH_TOKEN is required for write operations'; exit 1; }
-  git config user.name 'github-actions[bot]'
-  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-  gh label create sbb-validation-failed -R "$repo" --color d73a4a \
-    --description 'SBB update failed preliminary validation' --force >/dev/null
-fi
-
-report="$(mktemp)"
-trap 'rm -f "$report"' EXIT
-printf '| SBB | Status | Details |\n|---|---|---|\n' > "$report"
-checked=0; unchanged=0; passed=0; failed=0; skipped=0; prs=0; merged=0
-
-notify_failure() {
-  local name="$1" old="$2" candidate="$3" detail="$4" title issue body
-  [[ "$dry" == false ]] || return 0
-  title="[SBB update validation failed] $name"
-  body="SBB: $name
-Current SHA: $old
-Candidate SHA: $candidate
-Validation: $detail
-Workflow: https://github.com/$repo/actions/runs/${GITHUB_RUN_ID:-0}
-The pinned Xplore commit was not changed."
-  issue="$(gh issue list -R "$repo" --state open --limit 500 --json number,title \
-    --jq ".[] | select(.title == \"$title\") | .number" | head -1)"
-  if [[ -n "$issue" ]]; then
-    gh issue comment "$issue" -R "$repo" --body "$body"
-  else
-    gh issue create -R "$repo" --title "$title" --body "$body" --label sbb-validation-failed
+# Discover submodules from .gitmodules, preserving paths containing spaces.
+mapfile -t keys < <(git config -f .gitmodules --name-only --get-regexp '^submodule\..*\.path$' || true)
+for key in "${keys[@]}"; do
+  path=$(git config -f .gitmodules --get "$key")
+  name="${path##*/}"
+  [[ -z "$filter" || "$filter" == "$name" || "$filter" == "$path" ]] || continue
+  branch="automation/sbb-${name//[^a-zA-Z0-9._-]/-}"
+  echo "::group::Checking $path"
+  old=$(git rev-parse "HEAD:$path" 2>/dev/null || true)
+  if [[ ! "$old" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "::warning::Missing gitlink for $path"; ((failed+=1)); echo '::endgroup::'; continue
   fi
-}
-
-while IFS= read -r key; do
-  section="${key%.path}"
-  path="$(git config -f .gitmodules --get "$key")"
-  [[ "$path" =~ ^software-building-blocks/[A-Za-z0-9._-]+$ ]] || continue
-  name="${path#software-building-blocks/}"
-  [[ -z "$filter" || "$filter" == "$name" ]] || continue
-  old="$(git ls-files --stage -- "$path" | awk '$1=="160000" {print $2}')"
-  [[ "$old" =~ ^[0-9a-f]{40}$ ]] || continue
-
-  url="$(git config -f .gitmodules --get "${section}.url")"
-  tracking="$(git config -f .gitmodules --get "${section}.branch" || true)"
-  [[ -n "$tracking" && "$tracking" != '.' ]] || tracking=main
-  if [[ ! "$url" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$ ]] ||
-     [[ ! "$tracking" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-    skipped=$((skipped+1))
-    printf '| %s | SKIP | Unsupported URL or branch |\n' "$name" >> "$report"
-    continue
-  fi
-
-  checked=$((checked+1))
-  remote="$(timeout 40 git ls-remote "$url" "refs/heads/$tracking" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
-  if [[ "$remote" == "$old" ]]; then
-    unchanged=$((unchanged+1))
-    printf '| %s | UNCHANGED | %s |\n' "$name" "${old:0:12}" >> "$report"
-    continue
-  fi
-
-  detail=''
+  section="${key#submodule.}"; section="${section%.path}"
+  url=$(git config -f .gitmodules --get "submodule.$section.url" || true)
+  track=$(git config -f .gitmodules --get "submodule.$section.branch" || echo main)
+  [[ -n "$url" ]] || { echo "::warning::No URL for $path"; ((failed+=1)); echo '::endgroup::'; continue; }
+  remote=$(git ls-remote "$url" "refs/heads/$track" | awk 'NR==1 {print $1}')
   if [[ ! "$remote" =~ ^[0-9a-f]{40}$ ]]; then
-    detail='Remote branch unavailable'
-  else
-    tmp="$(mktemp -d)"
-    if timeout 240 git clone --quiet --depth 1 --branch "$tracking" "$url" "$tmp/repo" &&
-       [[ "$(git -C "$tmp/repo" rev-parse HEAD)" == "$remote" ]] &&
-       bash .github/scripts/validate-sbb-directory.sh "$tmp/repo" > "$tmp/log" 2>&1; then
-      :
-    else
-      detail="$( (cat "$tmp/log" 2>/dev/null || true) | tr '\n' ';' | cut -c 1-300)"
-      [[ -n "$detail" ]] || detail='Checkout failed or remote branch changed during scan'
+    echo "::warning::Cannot resolve $url branch $track"; ((failed+=1)); echo '::endgroup::'; continue
+  fi
+  if [[ "$old" == "$remote" ]]; then
+    echo "Unchanged: $name"; ((unchanged+=1)); echo '::endgroup::'; continue
+  fi
+  echo "Update: $name $old -> $remote"
+
+  # Validate the exact proposed commit in a temporary checkout, not the old gitlink.
+  tmp=$(mktemp -d)
+  if ! git clone -q --no-checkout "$url" "$tmp/sbb" ||
+     ! git -C "$tmp/sbb" fetch -q origin "$remote" ||
+     ! git -C "$tmp/sbb" checkout -q --detach "$remote"; then
+    echo "::error::Cannot check out $name at $remote"; ((failed+=1)); rm -rf "$tmp"; echo '::endgroup::'; continue
+  fi
+  if ! bash "$validator" "$tmp/sbb"; then
+    echo "::error::Validation failed: $name"; ((failed+=1))
+    if [[ "$dry" == false ]]; then
+      gh issue create -R "$repo" --title "[SBB Update Failed] $name" \
+        --body "Validation failed for \`$path\`: \`$old\` -> \`$remote\`. Run: ${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-$repo}/actions/runs/${GITHUB_RUN_ID:-unknown}" || true
     fi
-    rm -rf "$tmp"
+    rm -rf "$tmp"; echo '::endgroup::'; continue
   fi
+  rm -rf "$tmp"; ((passed+=1))
 
-  if [[ -n "$detail" ]]; then
-    failed=$((failed+1))
-    printf '| %s | FAIL | %s |\n' "$name" "$detail" >> "$report"
-    echo "::error::Validation failed for $name: $detail"
-    notify_failure "$name" "$old" "${remote:-unavailable}" "$detail"
-    continue
-  fi
+  # Locate an existing open PR by its branch, then verify the PR's exact changes.
+  pr=$(gh pr list -R "$repo" --state open --head "$branch" --json number --jq '.[0].number // empty')
+  branch_exists=false
+  if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then branch_exists=true; fi
 
-  passed=$((passed+1))
-  printf '| %s | PASS | %s -> %s |\n' "$name" "${old:0:12}" "${remote:0:12}" >> "$report"
-
-  # IMPORTANT: before ANY git switch, commit, push, PR creation, or merge.
   if [[ "$dry" == true ]]; then
-    echo "[DRY RUN] PASS: $name ($old -> $remote)"
-    echo '[DRY RUN] Would create update branch and PR; would not push or merge.'
-    continue
+    echo "[DRY RUN] Validated $name; existing PR=${pr:-none}; remote branch=$branch_exists; no writes."
+    echo '::endgroup::'; continue
   fi
 
-  branch="automation/sbb-$name"
-  existing="$(gh pr list -R "$repo" --state open --head "$branch" --json number --jq '.[0].number // empty')"
-  if [[ -n "$existing" ]]; then
-    echo "Existing PR #$existing for $name; skipping duplicate."
-    continue
-  fi
-  if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-    echo "::warning::Remote branch $branch exists; skipping to avoid overwrite."
-    continue
-  fi
-
-  git switch --quiet -C "$branch" "origin/$base"
-  git update-index --add --cacheinfo "160000,$remote,$path"
-  git commit --quiet -m "Update SBB $name to ${remote:0:12}"
-  git push --quiet origin "HEAD:refs/heads/$branch"
-  pr_url="$(gh pr create -R "$repo" --base "$base" --head "$branch" \
-    --title "Update SBB: $name" \
-    --body "Automated existing-submodule update $path: $old -> $remote. Preliminary validation passed.")"
-  prs=$((prs+1))
-  echo "Created PR: $pr_url"
-
-  # Second safeguard protects against future script refactoring.
-  if [[ "$dry" == true ]]; then
-    echo '[DRY RUN] Merge skipped.'
-  elif [[ "$repo" == 'renesas/sbb-submodule' ]]; then
-    # Testing only: immediate merge does NOT wait for separate PR checks.
-    gh pr merge "$pr_url" -R "$repo" --squash --delete-branch
-    merged=$((merged+1))
-    echo "Merged test PR for $name"
+  # Existing PR is reusable ONLY when its base, head, changed file set and gitlink match.
+  if [[ -n "$pr" ]]; then
+    pr_base=$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName)
+    pr_head=$(gh pr view "$pr" -R "$repo" --json headRefName --jq .headRefName)
+    pr_files=$(gh api "repos/$repo/pulls/$pr/files" --paginate --jq '.[].filename')
+    pr_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
+    # Read gitlink from PR head tree; ensure only the expected path changed.
+    link=$(gh api -X GET "repos/$repo/git/trees/$pr_sha" -f recursive=1 --jq ".tree[] | select(.path == \"$path\" and .mode == \"160000\") | .sha" 2>/dev/null || true)
+    if [[ "$pr_base" != "$base" || "$pr_head" != "$branch" || "$pr_files" != "$path" || "$link" != "$remote" ]]; then
+      echo "::warning::Existing PR #$pr is stale or contains unvalidated changes; refusing merge."
+      ((skipped+=1)); echo '::endgroup::'; continue
+    fi
+    echo "Reusing validated PR #$pr"
   else
-    echo "::notice::Manual PR merge required outside renesas/sbb-submodule."
+    # Never overwrite an orphan branch automatically; it might contain someone's work.
+    if [[ "$branch_exists" == true ]]; then
+      echo "::warning::Branch $branch exists without an open PR. Inspect/delete it manually; no overwrite."
+      ((skipped+=1)); echo '::endgroup::'; continue
+    fi
+    work=$(mktemp -d)
+    # Isolated worktree keeps the scan's checkout unchanged.
+    if ! git worktree add -q -b "$branch" "$work" "origin/$base"; then
+      echo "::error::Cannot create branch $branch"; ((failed+=1)); rmdir "$work" 2>/dev/null || true; echo '::endgroup::'; continue
+    fi
+    (cd "$work" && git update-index --add --cacheinfo "160000,$remote,$path" &&
+      git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Update SBB $name to $remote" &&
+      git push -q origin "HEAD:refs/heads/$branch") || {
+      echo "::error::Cannot push update branch $branch"; ((failed+=1)); git worktree remove --force "$work" || true; git branch -D "$branch" || true; echo '::endgroup::'; continue;
+    }
+    git worktree remove --force "$work"; git branch -D "$branch" >/dev/null || true
+    if ! pr_url=$(gh pr create -R "$repo" --base "$base" --head "$branch" \
+      --title "Update SBB: $name" \
+      --body "Updates \`$path\` from \`$old\` to \`$remote\`. Preliminary validation passed."); then
+      echo "::error::PR creation failed for $name"; ((failed+=1)); echo '::endgroup::'; continue
+    fi
+    pr="${pr_url##*/}"; ((prs+=1)); echo "Created $pr_url"
   fi
-  git switch --quiet "$base"
-done < <(git config -f .gitmodules --name-only --get-regexp '^submodule\..*\.path$')
 
-{
-  echo '## SBB update scan'
-  echo "Dry run: $dry | Checked: $checked | Unchanged: $unchanged | Passed: $passed | Failed: $failed | Skipped: $skipped | PRs: $prs | Merged: $merged"
-  echo ''
-  cat "$report"
-} >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+  if [[ "$repo" == 'renesas/sbb-submodule' ]]; then
+    if gh pr merge "$pr" -R "$repo" --squash --delete-branch; then
+      echo "Merged PR #$pr"; ((merged+=1))
+    else
+      echo "::error::Merge failed for PR #$pr"; ((failed+=1))
+    fi
+  else
+    echo "Manual merge required for PR #$pr outside test repository."
+  fi
+  echo '::endgroup::'
+done
 
-if (( failed > 0 )); then
-  echo "::error::$failed SBB update(s) failed validation."
-  exit 1
-fi
-exit 0
+printf '| Validated | Unchanged | PRs created | Merged | Skipped | Failed |\n|---:|---:|---:|---:|---:|---:|\n| %s | %s | %s | %s | %s | %s |\n' "$passed" "$unchanged" "$prs" "$merged" "$skipped" "$failed" >> "$summary"
+echo "Validated=$passed unchanged=$unchanged created=$prs merged=$merged skipped=$skipped failed=$failed"
+if ((failed > 0)); then echo "::error::$failed SBB update(s) failed"; exit 1; fi
