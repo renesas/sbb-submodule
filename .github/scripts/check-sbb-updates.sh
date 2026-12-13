@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Existing SBB update automation. PRs and merges use PAT, so GitHub emits push workflows.
+# Scan registered SBB submodules, validate upstream updates, and open/merge PRs.
+# PAT-authenticated merges can trigger downstream push workflows.
 set -Eeuo pipefail
+
+# Configuration comes from the calling GitHub Actions workflow.
 repo="${REPO:-${GITHUB_REPOSITORY:-}}"
 base="${BASE_BRANCH:-main}"
 dry="${DRY_RUN:-true}"
@@ -9,10 +12,15 @@ validator="${SBB_VALIDATOR:-.github/scripts/validate-sbb-directory.sh}"
 [[ -n "$repo" && -n "${GH_TOKEN:-}" ]] || { echo '::error::Missing repository or AUTO_MERGE_TOKEN'; exit 1; }
 [[ "$dry" == true || "$dry" == false ]] || { echo '::error::DRY_RUN must be true or false'; exit 1; }
 [[ -f "$validator" ]] || { echo "::error::Missing validator $validator"; exit 1; }
+
 # Ensure origin uses the PAT provided by checkout; never print credentials.
 git fetch -q origin "$base"
+
+# Counters summarize validation outcomes and pull request activity.
 passed=0; failed=0; unchanged=0; created=0; merged=0; skipped=0
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+# Discover registered submodules from .gitmodules.
 mapfile -t keys < <(git config -f .gitmodules --name-only --get-regexp '^submodule\..*\.path$' || true)
 [[ ${#keys[@]} -gt 0 ]] || { echo '::error::No submodules registered'; exit 1; }
 for key in "${keys[@]}"; do
@@ -20,6 +28,7 @@ for key in "${keys[@]}"; do
   name="${path##*/}"
   [[ -z "$filter" || "$filter" == "$name" || "$filter" == "$path" ]] || continue
   echo "::group::Checking $path"
+  
   # Refresh parent after previous PR merges, so subsequent PRs use current main.
   git fetch -q origin "$base"
   git reset --hard -q "origin/$base"
@@ -30,12 +39,15 @@ for key in "${keys[@]}"; do
   if [[ ! "$old" =~ ^[0-9a-f]{40}$ || -z "$url" ]]; then
     echo "::error::Invalid submodule configuration for $path"; ((failed+=1)); echo '::endgroup::'; continue
   fi
+  # Resolve the latest commit on the configured upstream tracking branch.
   remote=$(git ls-remote "$url" "refs/heads/$track" | awk 'NR==1 {print $1}')
   if [[ ! "$remote" =~ ^[0-9a-f]{40}$ ]]; then
     echo "::error::Cannot resolve upstream $track for $name"; ((failed+=1)); echo '::endgroup::'; continue
   fi
   if [[ "$old" == "$remote" ]]; then echo "Unchanged: $name"; ((unchanged+=1)); echo '::endgroup::'; continue; fi
   echo "Update: $name $old -> $remote"
+  
+  # Validate a detached checkout before making any repository changes.
   tmp=$(mktemp -d)
   if ! git clone -q --no-checkout "$url" "$tmp/sbb" || ! git -C "$tmp/sbb" fetch -q origin "$remote" || ! git -C "$tmp/sbb" checkout -q --detach "$remote"; then
     echo "::error::Checkout failed: $name"; ((failed+=1)); rm -rf "$tmp"; echo '::endgroup::'; continue
@@ -44,7 +56,10 @@ for key in "${keys[@]}"; do
     echo "::error::Validation failed: $name"; ((failed+=1)); rm -rf "$tmp"; echo '::endgroup::'; continue
   fi
   rm -rf "$tmp"; ((passed+=1))
+  
+  # Dry-run stops before branch creation, PR creation, and merging.
   if [[ "$dry" == true ]]; then echo "[DRY RUN] Would create PR and merge $name"; echo '::endgroup::'; continue; fi
+  
   # Unique per-SHA branch avoids overwriting old/orphan automation branches.
   branch="automation/sbb-${name//[^a-zA-Z0-9._-]/-}-${remote:0:12}"
   existing=$(gh pr list -R "$repo" --state open --head "$branch" --json number --jq '.[0].number // empty')
@@ -54,6 +69,8 @@ for key in "${keys[@]}"; do
   if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
     echo "::warning::Existing branch $branch without PR; preserving"; ((skipped+=1)); echo '::endgroup::'; continue
   fi
+  
+  # Build the gitlink update on an isolated worktree.
   work=$(mktemp -d)
   if ! git worktree add -q -b "$branch" "$work" "origin/$base"; then
     echo "::error::Cannot create worktree"; ((failed+=1)); rmdir "$work" || true; echo '::endgroup::'; continue
@@ -66,6 +83,7 @@ for key in "${keys[@]}"; do
     echo "::error::PR creation failed"; ((failed+=1)); echo '::endgroup::'; continue
   fi
   pr="${pr_url##*/}"; ((created+=1)); echo "Created $pr_url"
+  
   # Restrict unattended merging to test repository until required PR checks are enforced.
   if [[ "$repo" == renesas/sbb-submodule ]]; then
     if gh pr merge "$pr" -R "$repo" --squash --delete-branch; then
@@ -77,37 +95,47 @@ for key in "${keys[@]}"; do
     echo "Manual merge required outside test repository"
   fi
   echo '::endgroup::'
+done
+
+# Write one Markdown summary after all selected SBBs have been processed.
+# Use the validated-update counter ($passed), not an undefined $validated variable.
+# $summary falls back to /dev/null for local executions outside GitHub Actions.
 {
-  echo "## SBB Update Scan Summary"
+  echo '## SBB Update Scan Summary'
   echo
-  echo "**Authentication:** Classic PAT"
+  echo '**Authentication:** Classic PAT'
   echo "**Dry run:** $dry"
   echo
-  echo "### Scan Results"
-  echo "| Result | Count |"
-  echo "|---|---:|"
-  echo "| ✅ Unchanged | $unchanged |"
-  echo "| ✅ Validated | $validated |"
-  echo "| ⏭️ Skipped | $skipped |"
-  echo "| ❌ Failed | $failed |"
+  echo '### Scan Results'
+  echo '| Result | Count |'
+  echo '|---|---:|'
+  echo "| Unchanged | $unchanged |"
+  echo "| Validated updates | $passed |"
+  echo "| Skipped | $skipped |"
+  echo "| Failed | $failed |"
   echo
-  echo "### Pull Request Activity"
-  echo "| Activity | Count |"
-  echo "|---|---:|"
+  echo '### Pull Request Activity'
+  echo '| Activity | Count |'
+  echo '|---|---:|'
   echo "| PRs created | $created |"
   echo "| PRs merged | $merged |"
   echo
 
+  # Prioritize errors and skipped updates over a partial merge success.
   if (( failed > 0 )); then
-    echo "**Status:** ❌ Completed with errors."
-  elif [[ "$dry" == true && "$validated" -gt 0 ]]; then
-    echo "**Status:** 🔍 Updates detected (dry run). No changes applied."
+    echo '**Status:** Completed with errors. Review failed SBBs.'
+  elif (( skipped > 0 )); then
+    echo '**Status:** Completed with skipped updates. Review warnings.'
+  elif [[ "$dry" == true ]] && (( passed > 0 )); then
+    echo '**Status:** Updates detected (dry run). No changes applied.'
   elif (( merged > 0 )); then
-    echo "**Status:** ✅ SBB updates merged successfully."
-  elif (( validated == 0 && unchanged > 0 && skipped == 0 )); then
-    echo "**Status:** ✅ All scanned SBBs are up to date."
+    echo '**Status:** SBB updates merged successfully.'
+  elif (( passed == 0 )); then
+    echo '**Status:** All selected SBBs are up to date.'
   else
-    echo "**Status:** ℹ️ Scan completed. Review skipped or pending updates."
+    echo '**Status:** Validated updates are pending merge or manual action.'
   fi
-} >> "$GITHUB_STEP_SUMMARY"
+} >> "$summary"
+
+# Return failure to GitHub Actions if any SBB failed validation or processing.
 if (( failed > 0 )); then exit 1; fi
