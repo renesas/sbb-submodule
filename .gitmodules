@@ -62,7 +62,3 @@
 	path = software-building-blocks/dma-spi
 	url = https://github.com/renesas/dma-spi.git
 	branch = release
-[submodule "software-building-blocks/i2c-poll-mode-test"]
-	path = software-building-blocks/i2c-poll-mode-test
-	url = https://github.com/renesas/i2c-poll-mode-test.git
-	branch = main
