@@ -34,6 +34,13 @@ on:
         default: changed
         type: choice
         options: [all, changed]
+# Defaults for automatic push-triggered project updates.
+# Manual workflow_dispatch retains its own selectable inputs and safe dry-run default.
+env:
+  R365_ENVIRONMENT: Dev
+  R365_DRY_RUN: 'false'
+  UPLOAD_SCOPE: changed
+
 permissions:
   contents: read
 jobs:
@@ -82,7 +89,7 @@ jobs:
           BEFORE: ${{ steps.commits.outputs.before }}
           AFTER: ${{ steps.commits.outputs.after }}
           INPUT_SBB: ${{ inputs.sbb }}
-          SCOPE: ${{ inputs.upload_scope || 'changed' }}
+          SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_scope || env.UPLOAD_SCOPE }}
         run: |
           set -euo pipefail
           if [[ -z "$BEFORE" ]]; then
@@ -139,9 +146,9 @@ jobs:
           BEFORE: ${{ steps.discover.outputs.before }}
           AFTER: ${{ steps.commits.outputs.after }}
           REPO: ${{ github.repository }}
-          ENVIRONMENT: ${{ inputs.environment || 'Dev' }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || 'false' }}
-          SCOPE: ${{ inputs.upload_scope || 'changed' }}
+          ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || env.R365_ENVIRONMENT }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || env.R365_DRY_RUN }}
+          SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_scope || env.UPLOAD_SCOPE }}
         run: |
           set -euo pipefail
           while IFS= read -r path; do
