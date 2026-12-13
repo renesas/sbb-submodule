@@ -3,7 +3,7 @@
 # Use the classic PAT stored as AUTO_MERGE_TOKEN for branch pushes and PR creation.
 # PAT-created PR events can trigger downstream pull_request validation workflows.
 # This workflow creates a PR only; it does not auto-merge or publish to R365.
-name: Create SBB submodule PR
+name: create-sbb-submodule-pr
 
 on:
   issues:
