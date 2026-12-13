@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Basic SBB structure checks used by the update scanner.
-# Check this against your existing Xplore validator before replacing it.
+# SBB structure checks. Each failed check is printed for the workflow summary.
 set -uo pipefail
 sbb="${1:?Usage: validate-sbb-directory.sh <sbb-directory>}"
 name="$(basename "$sbb")"
@@ -10,7 +9,11 @@ check_file() {
   if [[ -s "$sbb/$file" ]]; then
     echo "[PASS] $name: $file"
   else
-    echo "[FAIL] $name: missing/empty $file"
+    if [[ "$file" == LICENSE ]]; then
+      echo "[FAIL] $name doesn't have a license file with text in it."
+    else
+      echo "[FAIL] $name: missing or empty $file"
+    fi
     fail=1
   fi
 }
