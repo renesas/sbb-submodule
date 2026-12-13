@@ -12,11 +12,17 @@ on:
         description: 'Validate only; do not create PRs, Issues or dispatch uploads'
         type: boolean
         default: true
+      environment:
+        description: 'R365 environment for publishing after successful merge'
+        required: true
+        type: choice
+        options: [Dev, UAT, Prod]
+        default: Dev
 permissions:
   contents: write
   pull-requests: write
   issues: write
-  actions: write  # required to dispatch request-upload-projects.yml
+  actions: write
 concurrency:
   group: sbb-updates-${{ github.ref }}
   cancel-in-progress: false
@@ -36,5 +42,6 @@ jobs:
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
           SBB_FILTER: ${{ inputs.sbb || '' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || 'false' }}
-          UPLOAD_WORKFLOW: upload-cmake-projects.yml
+          R365_ENVIRONMENT: ${{ inputs.environment || 'Dev' }}
+          UPLOAD_WORKFLOW: request-upload-projects.yml
         run: bash .github/scripts/check-sbb-updates.sh
