@@ -58,3 +58,7 @@
 	path = software-building-blocks/smooth-lighting-test
 	url = https://github.com/renesas/smooth-lighting-test.git
 	branch = main
+[submodule "software-building-blocks/dma-spi"]
+	path = software-building-blocks/dma-spi
+	url = https://github.com/renesas/dma-spi.git
+	branch = release
