@@ -140,7 +140,7 @@ for key in "${keys[@]}"; do
       echo "Merged PR #$pr"; ((merged+=1))
       # GITHUB_TOKEN does not trigger downstream push workflows after this merge.
       # Dispatch publishing explicitly for the SBB that was just merged.
-      if gh workflow run request-project-upload.yml \
+      if gh workflow run request-upload-projects.yml \
           --repo "$repo" \
           --ref "$base" \
           -f sbb="$name"; then
