@@ -1,4 +1,4 @@
-name: "🗑️ Remove SBB project card"
+name: "🗑️ Remove SBB Project Card"
 run-name: Remove card for ${{ inputs.submodule_path }} (dry_run=${{ inputs.dry_run }})
 
 on:
