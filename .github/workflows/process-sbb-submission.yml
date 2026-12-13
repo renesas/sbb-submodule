@@ -1,5 +1,8 @@
 # Install as .github/workflows/process-sbb-submission.yml in renesas/xplore.
 # Maintainer approval is represented by applying the sbb-approved label.
+# Use the classic PAT stored as AUTO_MERGE_TOKEN for branch pushes and PR creation.
+# PAT-created PR events can trigger downstream pull_request validation workflows.
+# This workflow creates a PR only; it does not auto-merge or publish to R365.
 name: Create SBB submodule PR
 
 on:
@@ -12,9 +15,10 @@ on:
         required: true
         type: number
 
+# The PAT handles write operations; keep the built-in token read-only.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
   issues: read
 
 concurrency:
@@ -29,13 +33,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      GH_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
       ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
       APPROVER: ${{ github.actor }}
       REPO: ${{ github.repository }}
       BASE_BRANCH: main
 
     steps:
+      - name: Verify classic PAT is configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo '::error::Missing Actions secret AUTO_MERGE_TOKEN'
+            exit 1
+          fi
+
       - name: Load approved issue
         shell: bash
         run: |
@@ -61,11 +74,12 @@ jobs:
             *) echo "Approval requires write or maintain permission (got: $permission)" >&2; exit 1 ;;
           esac
 
-      # Use the built-in GITHUB_TOKEN; no GitHub App credentials are needed.
-      # GitHub may require approval for the PR-triggered validation run.
+      # Use the PAT for checkout and push so PR events can trigger CI workflows.
+      # Keep the submodule checkout disabled until the approved issue is validated.
       - name: Checkout Xplore main
         uses: actions/checkout@v6
         with:
+          token: ${{ secrets.AUTO_MERGE_TOKEN }}
           ref: main
           persist-credentials: true
           submodules: false
@@ -82,6 +96,7 @@ jobs:
 
           issue = json.loads(Path('/tmp/sbb-issue.json').read_text())
           body = issue.get('body') or ''
+          
           # GitHub issue forms render each field as a ### heading.
           sections = {}
           matches = list(re.finditer(r'^### ([^\n]+)\s*$', body, re.M))
@@ -132,6 +147,7 @@ jobs:
           if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo_path):
               raise SystemExit('Repository URL must identify a GitHub owner and repository')
           canonical_url = f'https://github.com/{repo_path}.git'
+          
           # Check that the release branch is remotely accessible, without executing SBB code.
           result = subprocess.run(
               ['git', '-c', 'protocol.file.allow=never', 'ls-remote', '--exit-code',
@@ -156,6 +172,7 @@ jobs:
                   print(f'{key}={value}', file=out)
           PY
 
+      # Create an isolated proposal branch; never overwrite an existing branch.
       - name: Create submodule commit and push branch
         shell: bash
         env:
@@ -178,6 +195,7 @@ jobs:
               commit -m "Add $SBB_DIRECTORY (issue #$ISSUE_NUMBER)"
           git push --set-upstream origin "$PR_BRANCH"
 
+      # PAT-authenticated PR creation allows downstream PR checks to run.
       - name: Open PR for maintainer review
         shell: bash
         env:
