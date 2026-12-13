@@ -16,25 +16,99 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
-  actions: write  # required to dispatch upload-cmake-projects.yml
+  actions: write
 concurrency:
-  group: sbb-updates-${{ github.ref }}
+  group: sbb-updates-${{ github.repository }}-${{ github.event.repository.default_branch }}
   cancel-in-progress: false
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout default branch
+        uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           submodules: false
           persist-credentials: true
-      - name: Check, merge and dispatch SBB uploads
+      - name: Discover and report registered submodules
+        id: discover
+        shell: bash
+        env:
+          SBB_FILTER: ${{ inputs.sbb || '' }}
+        run: |
+          set -euo pipefail
+          test -f .gitmodules || { echo '::error::Missing .gitmodules'; exit 1; }
+          git config -f .gitmodules --get-regexp '^submodule\..*\.path$' || {
+            echo '::error::No submodules registered in .gitmodules'; exit 1;
+          }
+          python3 - <<'PY'
+          import configparser, os, pathlib
+          config=configparser.ConfigParser(interpolation=None)
+          config.read('.gitmodules')
+          registered=[]
+          for section in config.sections():
+              if section.startswith('submodule '):
+                  path=config.get(section,'path',fallback='').strip()
+                  if path: registered.append(path)
+          filt=os.environ.get('SBB_FILTER','').strip()
+          selected=[p for p in registered if not filt or filt in (p,p.rsplit('/',1)[-1])]
+          if not selected:
+              raise SystemExit(f'No registered submodule matches filter: {filt!r}')
+          pathlib.Path('/tmp/sbb_paths.txt').write_text('\n'.join(selected)+'\n')
+          print(f'[DISCOVERY] Registered={len(registered)} Selected={len(selected)} Filter={filt or "ALL"}')
+          for p in selected: print('[DISCOVERY]',p)
+          PY
+      - name: Check each registered SBB sequentially
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
-          SBB_FILTER: ${{ inputs.sbb || '' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || 'false' }}
-          UPLOAD_WORKFLOW: upload-cmake-projects.yml
-        run: bash .github/scripts/check-sbb-updates.sh
+          UPLOAD_WORKFLOW: request-upload-projects.yml
+        run: |
+          set -uo pipefail
+          checked=0
+          succeeded=0
+          failed=0
+          : > /tmp/sbb_scan_status.tsv
+          while IFS= read -r path; do
+            [[ -n "$path" ]] || continue
+            name="${path##*/}"
+            echo "::group::Scan SBB: $path"
+            echo "[CHECK] $path (dry_run=$DRY_RUN)"
+            # Refresh the disposable checkout after previous automatic merges.
+            # Do not reset local developer clones.
+            if ! git fetch -q origin "$BASE_BRANCH" || ! git reset --hard -q "origin/$BASE_BRANCH"; then
+              echo "::error::Could not refresh $BASE_BRANCH before $path"
+              status=FAILED
+              ((failed+=1))
+            elif SBB_FILTER="$path" bash .github/scripts/check-sbb-updates.sh; then
+              status=PASS
+              ((succeeded+=1))
+            else
+              status=FAILED
+              ((failed+=1))
+            fi
+            ((checked+=1))
+            printf '%s\t%s\n' "$path" "$status" >> /tmp/sbb_scan_status.tsv
+            echo "::endgroup::"
+          done < /tmp/sbb_paths.txt
+          {
+            echo '## SBB update scan'
+            echo "- Registered/selected for scan: **$checked**"
+            echo "- Successful scans: **$succeeded**"
+            echo "- Failed scans: **$failed**"
+            echo "- Dry run: **$DRY_RUN**"
+            echo ''
+            echo '| SBB | Scan result |'
+            echo '|---|---|'
+            while IFS=$'\t' read -r p result; do
+              printf '| `%s` | %s |\n' "$p" "$result"
+            done < /tmp/sbb_scan_status.tsv
+          } >> "$GITHUB_STEP_SUMMARY"
+          if (( failed > 0 )); then
+            echo "::error::$failed of $checked SBB scans failed"
+            exit 1
+          fi
