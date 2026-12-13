@@ -1,4 +1,4 @@
-name: xplore-submodule-validation
+name: "🔍 Validate Xplore SBB Submodules"
 run-name: Validate Xplore SBB submodules
 
 on:
