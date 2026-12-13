@@ -62,3 +62,7 @@
 	path = software-building-blocks/dma-spi
 	url = https://github.com/renesas/dma-spi.git
 	branch = release
+[submodule "software-building-blocks/sau-spi-slave-two-boards"]
+	path = software-building-blocks/sau-spi-slave-two-boards
+	url = https://github.com/renesas/sau-spi-slave-two-boards.git
+	branch = release
