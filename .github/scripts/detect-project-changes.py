@@ -49,8 +49,8 @@ def main():
             if not changed:
                 selected=[]
             else:
-                # Shared source, metadata or configuration changes can affect every project.
-                shared=any(not f.lower().startswith('examples/vscode/') for f in changed)
+                # Only metadata changes affect every declared project; unrelated files do not.
+                shared=any(f.lower() == 'metadata.r365.xml' for f in changed)
                 selected=names if shared else [n for n in names if any(f.lower().startswith(f'examples/vscode/{n}/'.lower()) for f in changed)]
             print(f'[STATUS] {path}: {len(changed)} changed files; {len(selected)} affected project(s): {selected}')
     pathlib.Path(args.output).write_text(json.dumps(selected))
