@@ -1,4 +1,4 @@
-name: Remove SBB project card (maintainers only)
+name: Remove SBB project card
 run-name: Remove card for ${{ inputs.submodule_path }} (dry_run=${{ inputs.dry_run }})
 
 on:
