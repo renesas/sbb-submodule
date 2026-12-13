@@ -117,6 +117,8 @@ jobs:
             url="$(git config -f .gitmodules "${key%.path}.url")"
             python3 .github/scripts/add-project-card.py \
               --sbb-dir "$dir" \
+              --before-sha "${{ steps.find.outputs.before }}" \
+              --after-sha "${{ steps.find.outputs.after }}" \
               --submodule-url "$url" \
               --issues "$RUNNER_TEMP/linked-issues.json" "$RUNNER_TEMP/open-issues.json" \
               --projects-html "$PROJECTS_HTML"
