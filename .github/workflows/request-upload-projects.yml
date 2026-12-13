@@ -79,6 +79,32 @@ jobs:
             awk -F/ '$1=="software-building-blocks" && NF>=2 {print $1 "/" $2}' /tmp/changed >> /tmp/sbb_paths
           fi
           sort -u -o /tmp/sbb_paths /tmp/sbb_paths
+          # workflow_dispatch has no push before SHA; for an auto-merged commit,
+          # use its first parent to discover the actual gitlink/project delta.
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            BEFORE_SHA=$(git rev-parse "${SOURCE_SHA}^" 2>/dev/null || true)
+          fi
+          if [[ -z "${BEFORE_SHA:-}" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+            echo '::error::No previous commit available for changed-project detection'; exit 1
+          fi
+          echo "before=$BEFORE_SHA" >> "$GITHUB_OUTPUT"
+          : > /tmp/eligible_sbbs
+          while IFS= read -r path; do
+            [[ -n "$path" ]] || continue
+            echo "::group::Project change preflight: $path"
+            python3 .github/scripts/detect-project-changes.py \
+              --sbb "$path" --before "$BEFORE_SHA" --after "$SOURCE_SHA" \
+              --output /tmp/selected_projects.json
+            if [[ -s /tmp/selected_projects.json && "$(cat /tmp/selected_projects.json)" != '[]' ]]; then
+              echo "$path" >> /tmp/eligible_sbbs
+              echo "[DISPATCH] $path: affected projects $(cat /tmp/selected_projects.json)"
+            else
+              echo "[SKIP] $path: no changed projects"
+            fi
+            echo '::endgroup::'
+          done < /tmp/sbb_paths
+          mv /tmp/eligible_sbbs /tmp/sbb_paths
+          { echo '## R365 project change preflight'; echo 'Eligible SBBs:'; cat /tmp/sbb_paths; } >> "$GITHUB_STEP_SUMMARY"
           echo 'paths<<EOF' >> "$GITHUB_OUTPUT"
           cat /tmp/sbb_paths >> "$GITHUB_OUTPUT"
           echo 'EOF' >> "$GITHUB_OUTPUT"
@@ -102,7 +128,7 @@ jobs:
           SBB_PATHS: ${{ steps.sbb.outputs.paths }}
           SOURCE_REPOSITORY: ${{ github.repository }}
           SOURCE_SHA: ${{ github.sha }}
-          BEFORE_SHA: ${{ github.event.before }}
+          BEFORE_SHA: ${{ steps.sbb.outputs.before }}
           SOURCE_REF: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ENVIRONMENT: ${{ inputs.environment }}
