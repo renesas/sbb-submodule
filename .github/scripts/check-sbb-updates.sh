@@ -77,11 +77,37 @@ for key in "${keys[@]}"; do
     echo "Manual merge required outside test repository"
   fi
   echo '::endgroup::'
-done
 {
-  echo '## SBB update scan (PAT)'
-  echo "- Dry run: **$dry**"
-  echo "- Validated: **$passed**, Unchanged: **$unchanged**, Created: **$created**, Merged: **$merged**, Skipped: **$skipped**, Failed: **$failed**"
-} >> "$summary"
-echo "Validated=$passed unchanged=$unchanged created=$created merged=$merged skipped=$skipped failed=$failed"
+  echo "## SBB Update Scan Summary"
+  echo
+  echo "**Authentication:** Classic PAT"
+  echo "**Dry run:** $dry"
+  echo
+  echo "### Scan Results"
+  echo "| Result | Count |"
+  echo "|---|---:|"
+  echo "| ✅ Unchanged | $unchanged |"
+  echo "| ✅ Validated | $validated |"
+  echo "| ⏭️ Skipped | $skipped |"
+  echo "| ❌ Failed | $failed |"
+  echo
+  echo "### Pull Request Activity"
+  echo "| Activity | Count |"
+  echo "|---|---:|"
+  echo "| PRs created | $created |"
+  echo "| PRs merged | $merged |"
+  echo
+
+  if (( failed > 0 )); then
+    echo "**Status:** ❌ Completed with errors."
+  elif [[ "$dry" == true && "$validated" -gt 0 ]]; then
+    echo "**Status:** 🔍 Updates detected (dry run). No changes applied."
+  elif (( merged > 0 )); then
+    echo "**Status:** ✅ SBB updates merged successfully."
+  elif (( validated == 0 && unchanged > 0 && skipped == 0 )); then
+    echo "**Status:** ✅ All scanned SBBs are up to date."
+  else
+    echo "**Status:** ℹ️ Scan completed. Review skipped or pending updates."
+  fi
+} >> "$GITHUB_STEP_SUMMARY"
 if (( failed > 0 )); then exit 1; fi
