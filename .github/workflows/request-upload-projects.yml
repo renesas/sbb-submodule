@@ -92,7 +92,7 @@ jobs:
           while IFS= read -r path; do
             [[ -n "$path" ]] || continue
             echo "::group::Project change preflight: $path"
-            python3 .github/scripts/detect-r365-project-changes.py \
+            python3 .github/scripts/detect-project-changes.py \
               --sbb "$path" --before "$BEFORE_SHA" --after "$SOURCE_SHA" \
               --output /tmp/selected_projects.json
             if [[ -s /tmp/selected_projects.json && "$(cat /tmp/selected_projects.json)" != '[]' ]]; then
