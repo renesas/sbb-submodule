@@ -9,6 +9,10 @@ on:
 
   workflow_dispatch:
     inputs:
+      sbb:
+        description: 'Optional SBB directory name to publish'
+        required: false
+        type: string
       environment:
         description: Target environment
         required: true
@@ -47,10 +51,17 @@ jobs:
           SOURCE_SHA: ${{ github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_SCOPE: ${{ inputs.upload_scope }}
+          INPUT_SBB: ${{ inputs.sbb }}
         run: |
           set -euo pipefail
           : > /tmp/sbb_paths
-          if [[ "$EVENT_NAME" == workflow_dispatch && "${INPUT_SCOPE:-changed}" == all ]]; then
+          if [[ -n "${INPUT_SBB:-}" ]]; then
+            [[ "$EVENT_NAME" == workflow_dispatch ]] || { echo '::error::SBB input requires workflow_dispatch'; exit 1; }
+            [[ "$INPUT_SBB" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$INPUT_SBB" != *'..'* ]] || { echo '::error::Invalid SBB name'; exit 1; }
+            sbb_path="software-building-blocks/$INPUT_SBB"
+            [[ "$(git ls-tree HEAD -- "$sbb_path" | awk '{print $1}')" == 160000 ]] || { echo "::error::Not a registered SBB gitlink: $sbb_path"; exit 1; }
+            printf '%s\n' "$sbb_path" >> /tmp/sbb_paths
+          elif [[ "$EVENT_NAME" == workflow_dispatch && "${INPUT_SCOPE:-changed}" == all ]]; then
             find software-building-blocks -mindepth 2 -maxdepth 2 -name metadata.r365.xml -printf '%h\n' >> /tmp/sbb_paths
             # Also include SBB submodules, whose metadata is not available before initialization.
             git submodule status 2>/dev/null | awk '{print $2}' | grep '^software-building-blocks/' >> /tmp/sbb_paths || true
@@ -95,7 +106,7 @@ jobs:
           SOURCE_REF: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ENVIRONMENT: ${{ inputs.environment }}
-          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_DRY_RUN: ${{ toJSON(inputs.dry_run) }}
           INPUT_SCOPE: ${{ inputs.upload_scope }}
         run: |
           set -euo pipefail
