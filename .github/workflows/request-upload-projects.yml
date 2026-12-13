@@ -1,4 +1,4 @@
-name: Request upload projects
+name: request-upload-projects
 on:
   push:
     branches: [main]
