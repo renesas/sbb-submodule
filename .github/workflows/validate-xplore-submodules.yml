@@ -2,11 +2,11 @@ name: xplore-submodule-validation
 run-name: Validate Xplore SBB submodules
 
 on:
-#  pull_request:
-#    paths:
-#      - 'software-building-blocks/**'
-#      - '.gitmodules'
-#      - 'projects.html'
+  pull_request:
+    paths:
+      - 'software-building-blocks/**'
+      - '.gitmodules'
+      - 'projects.html'
   workflow_dispatch:
 
 permissions:
