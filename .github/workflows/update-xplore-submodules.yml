@@ -1,4 +1,4 @@
-name: Check Xplore SBB updates
+name: Check sbb updates
 on:
   schedule:
     - cron: '45 18 * * *'
