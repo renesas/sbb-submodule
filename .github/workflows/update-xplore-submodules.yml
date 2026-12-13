@@ -1,37 +1,46 @@
 name: Check Xplore SBB updates
+
 on:
   schedule:
     - cron: '45 18 * * *'
+
   workflow_dispatch:
     inputs:
       sbb:
         description: 'Optional SBB directory name (blank checks all)'
         required: false
         type: string
+
       dry_run:
-        description: 'Validate only; no branches, PRs, Issues or merges'
+        description: 'Validate only; do not create or merge PRs'
         type: boolean
         default: true
+
 permissions:
   contents: write
   pull-requests: write
   issues: write
+
 concurrency:
   group: sbb-updates-${{ github.ref }}
   cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: true
-      - name: Check SBB updates
+
+      - name: Check and update SBBs
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
           SBB_FILTER: ${{ inputs.sbb || '' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || 'false' }}
-        run: bash .github/scripts/check-sbb-updates.sh
+        run: |
+          bash .github/scripts/check-sbb-updates.sh
