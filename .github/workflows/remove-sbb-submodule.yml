@@ -1,4 +1,4 @@
-name: Remove SBB submodule (maintainers only)
+name: Remove SBB submodule
 run-name: Remove ${{ inputs.submodule_path }} (dry_run=${{ inputs.dry_run }})
 
 on:
