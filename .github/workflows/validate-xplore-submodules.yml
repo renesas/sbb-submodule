@@ -56,34 +56,45 @@ jobs:
           failed=0
           total=0
           results="$RUNNER_TEMP/sbb-results.txt"
+          errors="$RUNNER_TEMP/sbb-errors.txt"
           : > "$results"
+          : > "$errors"
+
+          # Validate every selected SBB, retaining diagnostic messages even on failure.
           while IFS= read -r dir; do
             [[ -n "$dir" ]] || continue
             total=$((total + 1))
             name="${dir##*/}"
+            log="$RUNNER_TEMP/sbb-validation-$total.log"
             echo "::group::Validating $name"
             if [[ "$dir" != software-building-blocks/* ]]; then
-              echo "Invalid SBB path: $dir"
+              printf '[FAIL] %s: invalid SBB path: %s\n' "$name" "$dir" > "$log"
               result=1
-            elif ! git submodule update --init --recursive -- "$dir"; then
-              echo "Failed to initialize $name"
-              result=1
-            elif bash ./.github/scripts/validate-sbb-directory.sh "$dir"; then
-              result=0
+            elif git submodule update --init --recursive -- "$dir" > "$log" 2>&1; then
+              if bash ./.github/scripts/validate-sbb-directory.sh "$dir" >> "$log" 2>&1; then
+                result=0
+              else
+                result=1
+              fi
             else
+              printf '[FAIL] %s: submodule initialization failed\n' "$name" >> "$log"
               result=1
             fi
+            cat "$log"
             if [[ "$result" -eq 0 ]]; then
               echo "PASS: $name"
-              printf 'PASS | %s\n' "$name" >> "$results"
+              printf 'PASS|%s\n' "$name" >> "$results"
               passed=$((passed + 1))
             else
               echo "FAIL: $name"
-              printf 'FAIL | %s\n' "$name" >> "$results"
+              printf 'FAIL|%s\n' "$name" >> "$results"
               failed=$((failed + 1))
+              # Include each failed check, not just the overall failure marker.
+              awk -v name="$name" '/^\[FAIL\]/ && $0 !~ /SBB validation failed$/ {sub(/^\[FAIL\] /, ""); print}' "$log" >> "$errors"
             fi
             echo '::endgroup::'
           done < "$SBB_LIST"
+
           echo '================================'
           echo 'SBB Validation Summary'
           echo '================================'
@@ -91,18 +102,38 @@ jobs:
           echo "Total SBBs: $total"
           echo "Passed: $passed"
           echo "Failed: $failed"
+          if [[ -s "$errors" ]]; then
+            echo 'Validation Error Details:'
+            cat "$errors"
+          fi
+
+          # GitHub Actions renders this Markdown in the run's Summary tab.
           {
             echo '## SBB Validation Summary'
-            echo "- Total: **$total**"
-            echo "- Passed: **$passed**"
-            echo "- Failed: **$failed**"
+            echo "- Total SBBs: $total"
+            echo "- Passed: $passed"
+            echo "- Failed: $failed"
             echo ''
             echo '| Result | SBB |'
             echo '| --- | --- |'
             while IFS='|' read -r result name; do
               [[ -n "$result" ]] || continue
+              name="${name//|/\|}"
               echo "| $result | $name |"
             done < "$results"
+            echo ''
+            echo '## Validation Error Details'
+            if [[ "$failed" -gt 0 ]]; then
+              echo '```text'
+              if [[ -s "$errors" ]]; then
+                cat "$errors"
+              else
+                echo 'Validation failed; inspect the job log for details.'
+              fi
+              echo '```'
+            else
+              echo 'No validation errors.'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$failed" -gt 0 ]]; then
             echo "::error::$failed SBB validation(s) failed."
