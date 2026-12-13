@@ -1,0 +1,94 @@
+name: Remove SBB submodule (maintainers only)
+run-name: Remove ${{ inputs.submodule_path }} (dry_run=${{ inputs.dry_run }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      submodule_path:
+        description: 'Submodule name only, e.g. smooth-lighting'
+        required: true
+        type: string
+      dry_run:
+        description: 'Preview only (uncheck to commit and push removal)'
+        required: true
+        default: true
+        type: boolean
+      confirmation:
+        description: 'For real removal, type REMOVE exactly'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xplore-remove-submodule-main
+  cancel-in-progress: false
+
+jobs:
+  remove-submodule:
+    runs-on: ubuntu-latest
+    environment: submodule-removal
+    steps:
+      - name: Verify maintainer permission and confirmation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          permission="$(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq '.permission')"
+          if [[ "$permission" != admin && "$permission" != maintain ]]; then
+            echo '::error::Only maintainers or admins may remove submodules.'
+            exit 1
+          fi
+          if [[ "$DRY_RUN" != true && "$CONFIRMATION" != REMOVE ]]; then
+            echo '::error::Real removal requires confirmation REMOVE.'
+            exit 1
+          fi
+          if [[ "$DRY_RUN" != true && -z "${{ secrets.AUTO_MERGE_TOKEN }}" ]]; then
+            echo '::error::AUTO_MERGE_TOKEN is required for real removal.'
+            exit 1
+          fi
+
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+
+      - name: Preview or stage removal
+        env:
+          SBB_PATH: ${{ inputs.submodule_path }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN" == true ]]; then
+            python3 .github/scripts/remove-sbb-submodule.py --path "$SBB_PATH"
+          else
+            python3 .github/scripts/remove-sbb-submodule.py --path "$SBB_PATH" --apply
+            git diff --cached --stat
+            git diff --cached -- .gitmodules
+          fi
+
+      - name: Commit and push removal to main
+        if: inputs.dry_run == false
+        env:
+          PUSH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+          SBB_PATH: ${{ inputs.submodule_path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Remove SBB submodule: $SBB_PATH"
+          # Avoid persisting PAT in Git configuration or logging it.
+          auth="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push https://github.com/${{ github.repository }}.git HEAD:refs/heads/main
