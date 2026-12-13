@@ -1,4 +1,4 @@
-name: Request project upload
+name: Request upload projects
 
 on:
   push:
