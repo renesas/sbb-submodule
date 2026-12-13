@@ -1,0 +1,143 @@
+name: add-project-card
+run-name: Add project cards for newly merged SBBs
+
+# Run after new submodules are pushed to main, not while the PR is under review.
+# Pushes authenticated with a PAT trigger this workflow; GITHUB_TOKEN pushes do not.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'software-building-blocks/**'
+      - '.gitmodules'
+  workflow_dispatch:
+    inputs:
+      before_sha:
+        description: 'Optional previous commit SHA (default HEAD^ for manual runs)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  add-project-card:
+    name: Add projects.html card
+    runs-on: ubuntu-latest
+    concurrency:
+      group: xplore-project-card-main
+      cancel-in-progress: false
+    env:
+      PROJECTS_HTML: projects.html
+      ISSUE_LABEL: sbb-submission
+      GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN || github.token }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: true
+          token: ${{ secrets.AUTO_MERGE_TOKEN || github.token }}
+
+      - name: Find newly added SBBs and candidate issues
+        id: find
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          MANUAL_BEFORE: ${{ inputs.before_sha }}
+          AFTER_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          added="$RUNNER_TEMP/added-sbbs.txt"
+          : > "$added"
+          # On push, compare the full pushed range, including merge commits.
+          # A manual run defaults to the preceding commit unless supplied a SHA.
+          if [[ "$EVENT_NAME" == 'workflow_dispatch' ]]; then
+            before="${MANUAL_BEFORE:-HEAD^}"
+          else
+            before="$BEFORE_SHA"
+          fi
+          after="$AFTER_SHA"
+          if [[ "$before" =~ ^0+$ ]]; then
+            echo 'No prior commit in push event; skipping initial branch creation.'
+            echo 'any=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git rev-parse --verify "${before}^{commit}" >/dev/null
+          git rev-parse --verify "${after}^{commit}" >/dev/null
+          # Only newly added gitlinks; submodule pointer updates are excluded.
+          git diff --raw --no-renames "$before" "$after" -- software-building-blocks/ |
+            awk '$1 == ":000000" && $2 == "160000" {print $6}' | sort -u > "$added"
+          echo 'Newly added SBBs:'
+          cat "$added"
+          if [[ ! -s "$added" ]]; then
+            echo 'any=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo 'any=true' >> "$GITHUB_OUTPUT"
+
+          # On push there is no pull_request context. Find PRs associated with
+          # the pushed commit, then include their closing submission issues.
+          : > "$RUNNER_TEMP/linked.ndjson"
+          gh api "repos/$REPO/commits/$after/pulls" --paginate --jq '.[].number' |
+            sort -u > "$RUNNER_TEMP/pr-numbers.txt"
+          while IFS= read -r pr; do
+            [[ -n "$pr" ]] || continue
+            gh pr view "$pr" --repo "$REPO" --json closingIssuesReferences \
+              --jq '.closingIssuesReferences[].number' || true
+          done < "$RUNNER_TEMP/pr-numbers.txt" | sort -u > "$RUNNER_TEMP/issue-numbers.txt"
+          while IFS= read -r n; do
+            [[ -n "$n" ]] || continue
+            gh issue view "$n" --repo "$REPO" --json number,body,labels >> "$RUNNER_TEMP/linked.ndjson"
+          done < "$RUNNER_TEMP/issue-numbers.txt"
+          jq -s --arg label "$ISSUE_LABEL" \
+            '[.[] | select(any(.labels[]; .name == $label)) | {number, body}]' \
+            "$RUNNER_TEMP/linked.ndjson" > "$RUNNER_TEMP/linked-issues.json"
+          gh issue list --repo "$REPO" --label "$ISSUE_LABEL" --state open \
+            --limit 500 --json number,body > "$RUNNER_TEMP/open-issues.json"
+
+      - name: Generate cards
+        if: steps.find.outputs.any == 'true'
+        run: |
+          set -euo pipefail
+          while IFS= read -r dir; do
+            [[ -n "$dir" ]] || continue
+            echo "::group::Card for $dir"
+            key="$(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' |
+                   awk -v p="$dir" '$2 == p {print $1}')"
+            [[ -n "$key" ]] || { echo "::error::$dir is not listed in .gitmodules"; exit 1; }
+            url="$(git config -f .gitmodules "${key%.path}.url")"
+            python3 .github/scripts/add-project-card.py \
+              --sbb-dir "$dir" \
+              --submodule-url "$url" \
+              --issues "$RUNNER_TEMP/linked-issues.json" "$RUNNER_TEMP/open-issues.json" \
+              --projects-html "$PROJECTS_HTML"
+            echo '::endgroup::'
+          done < "$RUNNER_TEMP/added-sbbs.txt"
+
+      - name: Commit and push
+        if: steps.find.outputs.any == 'true'
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- "$PROJECTS_HTML"; then
+            echo 'projects.html already up to date.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$PROJECTS_HTML"
+          git commit -m 'Add Xplore project card(s) for new SBB submission(s)'
+          # Refuse to silently fall back to GITHUB_TOKEN for a write operation.
+          if [[ -z "${{ secrets.AUTO_MERGE_TOKEN }}" ]]; then
+            echo '::error::AUTO_MERGE_TOKEN secret is required to push project cards.'
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/main
