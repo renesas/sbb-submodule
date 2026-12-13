@@ -1,46 +1,40 @@
 name: Check Xplore SBB updates
-
 on:
   schedule:
     - cron: '45 18 * * *'
-
   workflow_dispatch:
     inputs:
       sbb:
         description: 'Optional SBB directory name (blank checks all)'
         required: false
         type: string
-
       dry_run:
-        description: 'Validate only; do not create or merge PRs'
+        description: 'Validate only; do not create PRs, Issues or dispatch uploads'
         type: boolean
         default: true
-
 permissions:
   contents: write
   pull-requests: write
   issues: write
-
+  actions: write  # required to dispatch upload-cmake-projects.yml
 concurrency:
   group: sbb-updates-${{ github.ref }}
   cancel-in-progress: false
-
 jobs:
   check:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Check and update SBBs
+          submodules: false
+          persist-credentials: true
+      - name: Check, merge and dispatch SBB uploads
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
           SBB_FILTER: ${{ inputs.sbb || '' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || 'false' }}
-        run: |
-          bash .github/scripts/check-sbb-updates.sh
+          UPLOAD_WORKFLOW: upload-cmake-projects.yml
+        run: bash .github/scripts/check-sbb-updates.sh
