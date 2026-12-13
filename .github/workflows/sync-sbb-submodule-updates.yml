@@ -1,4 +1,4 @@
-name: "🔄 Check SBB Updates"
+name: "🔄 Sync SBB Submodule Updates"
 on:
   schedule:
     - cron: '30 20 * * *'
