@@ -1,7 +1,7 @@
 name: Check SBB updates
 on:
   schedule:
-    - cron: '45 18 * * *'
+    - cron: '30 20 * * *'
   workflow_dispatch:
     inputs:
       sbb:
