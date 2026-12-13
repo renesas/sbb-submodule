@@ -138,6 +138,17 @@ for key in "${keys[@]}"; do
   if [[ "$repo" == 'renesas/sbb-submodule' ]]; then
     if gh pr merge "$pr" -R "$repo" --squash --delete-branch; then
       echo "Merged PR #$pr"; ((merged+=1))
+      # GITHUB_TOKEN does not trigger downstream push workflows after this merge.
+      # Dispatch publishing explicitly for the SBB that was just merged.
+      if gh workflow run request-project-upload.yml \
+          --repo "$repo" \
+          --ref "$base" \
+          -f sbb="$name"; then
+        echo "Dispatched project upload for $name"
+      else
+        echo "::error::Failed to dispatch project upload for $name"
+        ((failed+=1))
+      fi
     else
       echo "::error::Merge failed for PR #$pr"; ((failed+=1))
     fi
