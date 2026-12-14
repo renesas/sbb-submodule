@@ -1,7 +1,8 @@
 name: "🔄 Sync SBB Submodule Updates"
 on:
   schedule:
-    - cron: '30 20 * * *'
+    - cron: '3 17 * * *'
+      timezone: 'America/Los_Angeles'
   workflow_dispatch:
     inputs:
       sbb:
