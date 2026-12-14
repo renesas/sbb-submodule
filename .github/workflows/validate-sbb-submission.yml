@@ -1,4 +1,4 @@
-name: "🤖 Validate SBB Submission"
+name: "📋 Validate SBB Submission"
 on:
   issues:
     types: [opened, edited, reopened]
