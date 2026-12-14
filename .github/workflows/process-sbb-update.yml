@@ -68,6 +68,6 @@ jobs:
             echo
             echo 'Maintainer must review validation, verify requested SHA still matches the issue, and merge manually. No auto-merge.'
             echo
-            echo "Refs #$ISSUE"
+            echo "Closes #$ISSUE"
           } > "$RUNNER_TEMP/body.md"
           gh pr create -R "$REPO" --base main --head "$branch" --title "Update ${path##*/} to ${sha:0:12} (request #$ISSUE)" --body-file "$RUNNER_TEMP/body.md"
