@@ -17,7 +17,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   create-update-pr:
-    if: github.event_name == 'workflow_dispatch' || (contains(github.event.issue.labels.*.name, 'sbb-update') && github.event.issue.state == 'open')
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.state == 'open' &&
+       (contains(github.event.issue.labels.*.name, 'sbb-update') ||
+        startsWith(github.event.issue.title, '[SBB Update]:')))
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
@@ -35,7 +39,9 @@ jobs:
           set -euo pipefail
           test -n "$GH_TOKEN"
           gh api "repos/$REPO/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
-          jq -e '.state == "open" and (has("pull_request") | not) and ([.labels[].name] | index("sbb-update") != null)' "$RUNNER_TEMP/issue.json"
+          jq -e '.state == "open" and (has("pull_request") | not) and
+            (([.labels[].name] | index("sbb-update") != null) or
+             (.title | startswith("[SBB Update]:")))' "$RUNNER_TEMP/issue.json"
           python3 .github/scripts/sbb-update-request.py --issue "$RUNNER_TEMP/issue.json" --output "$RUNNER_TEMP/update.json"
       - name: Create exact-SHA PR without auto-merge
         run: |
@@ -56,7 +62,7 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update $path to requested SHA (issue #$ISSUE)"
           git push -u origin "$branch"
           {
-            echo "Contributor-requested SBB update."
+            echo 'Contributor-requested SBB update.'
             echo
             printf -- '- Target: `%s`\n- Xplore SHA: `%s`\n- Requested SHA: `%s`\n' "$path" "$old" "$sha"
             echo
