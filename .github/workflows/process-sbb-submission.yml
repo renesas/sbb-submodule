@@ -1,4 +1,4 @@
-# Automatically propose a PR from a validated issue; native PR review is the approval gate.
+# Automatic PR creation from a submitted SBB issue; approval occurs via native PR review.
 name: "🔀 Create SBB Submodule PR"
 on:
   issues:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       issue_number:
-        description: 'SBB submission issue number (retry after fixing the form)'
+        description: 'Previously approved submission issue number'
         required: true
         type: number
 permissions:
@@ -65,6 +65,7 @@ jobs:
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
       - name: Create submodule branch and PR
+        id: create_pr
         env:
           PR_BRANCH: ${{ steps.submission.outputs.branch }}
         run: |
@@ -85,15 +86,19 @@ jobs:
             printf -- '- Repository: `%s`\n' "$url"
             printf -- '- Release branch: `%s`\n' "$track"
             printf -- '- Target: `%s`\n\n' "$dir"
-            printf 'Native maintainer PR approval and all required validation checks are mandatory before auto-merge.\n\n'
+            printf 'A maintainer must approve this PR; required checks must pass before merging.\n\n'
             printf 'Refs #%s\n' "$ISSUE_NUMBER"
           } > "$RUNNER_TEMP/pr-body.md"
           pr_url="$(gh pr create -R "$REPO" --base main --head "$PR_BRANCH" \
             --title "Add $name SBB submodule" --body-file "$RUNNER_TEMP/pr-body.md")"
           echo "Created $pr_url"
-          # GitHub auto-merge waits for the native approving review and all required checks.
-          # This must not use an identity with ruleset bypass permissions.
-          gh pr merge "$pr_url" -R "$REPO" --auto --squash --delete-branch
-          gh issue comment "$ISSUE_NUMBER" -R "$REPO" \
-            --body "SBB PR created: $pr_url. A maintainer must approve the PR; required checks must pass before auto-merge."
+          echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
+
+      - name: Enable auto-merge if repository rules allow it
+        if: steps.create_pr.outputs.pr_url != ''
+        env:
+          PR_URL: ${{ steps.create_pr.outputs.pr_url }}
+        run: |
+          python3 .github/scripts/enable-sbb-auto-merge.py \
+            --repo "$REPO" --pr "$PR_URL"
 
