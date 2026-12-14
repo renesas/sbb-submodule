@@ -15,7 +15,7 @@ body:
       value: |
         ## Submit a Software Building Block
         Use this form to request adding an SBB repository to Xplore.
-        The Xplore maintainers will review the submission, validate the repository, and add it as a Git submodule upon approval.
+        After automated preflight, a maintainer applies sbb-approved once. Automation creates and validates the PR, merges it, and publishes the project card.
   - type: input
     id: sbb-name
     attributes:
@@ -61,16 +61,6 @@ body:
       description: >
         GitHub branch that contains the approved SBB release, such as release, main, master, etc.
       value: "release"
-    validations:
-      required: true
-
-  - type: input
-    id: target-directory
-    attributes:
-      label: Xplore Submodule Directory
-      description: >
-        Requested directory under software-building-blocks.
-      value: "software-building-blocks/smooth-lighting"
     validations:
       required: true
 

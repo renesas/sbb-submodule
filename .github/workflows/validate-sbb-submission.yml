@@ -1,0 +1,42 @@
+name: "📋 Validate SBB Submission"
+on:
+  issues:
+    types: [opened, edited, reopened]
+permissions:
+  issues: write
+  contents: read
+jobs:
+  preflight:
+    if: contains(github.event.issue.labels.*.name, 'sbb-submission')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate submission fields and release branch
+        id: check
+        continue-on-error: true
+        env:
+          ISSUE_JSON: ${{ toJSON(github.event.issue) }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ISSUE_JSON" > "$RUNNER_TEMP/issue.json"
+          python3 .github/scripts/validate-sbb-submission.py \
+            --issue-json "$RUNNER_TEMP/issue.json" --output "$RUNNER_TEMP/submission.json" \
+            > "$RUNNER_TEMP/result.log" 2>&1
+      - name: Post preflight result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+          RESULT: ${{ steps.check.outcome }}
+        run: |
+          set -euo pipefail
+          if [[ "$RESULT" == success ]]; then
+            msg='✅ SBB submission preflight passed. A maintainer may apply `sbb-approved` to authorize integration.'
+          else
+            msg="❌ SBB submission preflight failed. Correct the form and retry.\n\n\`\`\`text\n$(tail -n 15 "$RUNNER_TEMP/result.log")\n\`\`\`"
+          fi
+          printf '%b\n' "$msg" > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE" -R "$REPO" --body-file "$RUNNER_TEMP/comment.md"
+          [[ "$RESULT" == success ]]

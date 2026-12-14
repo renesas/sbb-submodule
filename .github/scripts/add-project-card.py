@@ -46,7 +46,7 @@ BOARD_RE = re.compile(r"^FPB-(RA[0-9A-Z]{3,5})$")
 GRID_OPEN_RE = re.compile(r'<div\b[^>]*\bid="project-grid"[^>]*>')
 
 # Issue-form field labels (must match sbb-submission.yml)
-F_NAME = "SBB Name"
+F_NAME = "SBB Repo Name"
 F_REPO = "GitHub Repository URL"
 F_LONGNAME = "SBB Marketing Name"
 F_DOCURL = "GitHub.io Document URL"
@@ -78,12 +78,18 @@ def norm_dir(path):
 
 
 def find_issue(issue_files, sbb_dir):
+    matches = []
     for f in issue_files:
         for issue in json.loads(Path(f).read_text()):
             fields = parse_form(issue.get("body") or "")
-            if norm_dir(fields.get(F_DIR, "")) == norm_dir(sbb_dir):
-                return issue["number"], fields
-    return None, None
+            requested = norm_dir(fields.get(F_DIR, ""))
+            if not requested and fields.get(F_NAME, ""):
+                requested = f"software-building-blocks/{fields[F_NAME].strip()}"
+            if requested == norm_dir(sbb_dir):
+                matches.append((issue["number"], fields))
+    if len(matches) > 1:
+        fail(f"Multiple approved issues match {sbb_dir}; resolve ambiguity before publishing")
+    return matches[0] if matches else (None, None)
 
 
 def parse_repo(url):
@@ -171,6 +177,7 @@ def main():
     ap.add_argument("--issues", nargs="+", required=True)
     ap.add_argument("--submodule-url")
     ap.add_argument("--projects-html", default="projects.html")
+    ap.add_argument("--matched-issue-output")
     args = ap.parse_args()
     if not is_new_submodule(args.before_sha, args.after_sha, args.sbb_dir):
         print(f"Skipping {args.sbb_dir}: not a newly created submodule in this push.")
@@ -184,6 +191,8 @@ def main():
             "directory in the issue matches the submodule path."
         )
     print(f"Using issue #{number} for {args.sbb_dir}")
+    if args.matched_issue_output:
+        Path(args.matched_issue_output).write_text(str(number) + "\n")
 
     repo = parse_repo(fields.get(F_REPO, ""))
     if not repo:

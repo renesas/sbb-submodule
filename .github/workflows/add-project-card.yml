@@ -83,26 +83,14 @@ jobs:
             exit 0
           fi
           echo 'any=true' >> "$GITHUB_OUTPUT"
+          echo "before=$before" >> "$GITHUB_OUTPUT"
+          echo "after=$after" >> "$GITHUB_OUTPUT"
 
-          # On push there is no pull_request context. Find PRs associated with
-          # the pushed commit, then include their closing submission issues.
-          : > "$RUNNER_TEMP/linked.ndjson"
-          gh api "repos/$REPO/commits/$after/pulls" --paginate --jq '.[].number' |
-            sort -u > "$RUNNER_TEMP/pr-numbers.txt"
-          while IFS= read -r pr; do
-            [[ -n "$pr" ]] || continue
-            gh pr view "$pr" --repo "$REPO" --json closingIssuesReferences \
-              --jq '.closingIssuesReferences[].number' || true
-          done < "$RUNNER_TEMP/pr-numbers.txt" | sort -u > "$RUNNER_TEMP/issue-numbers.txt"
-          while IFS= read -r n; do
-            [[ -n "$n" ]] || continue
-            gh issue view "$n" --repo "$REPO" --json number,body,labels >> "$RUNNER_TEMP/linked.ndjson"
-          done < "$RUNNER_TEMP/issue-numbers.txt"
-          jq -s --arg label "$ISSUE_LABEL" \
-            '[.[] | select(any(.labels[]; .name == $label)) | {number, body}]' \
-            "$RUNNER_TEMP/linked.ndjson" > "$RUNNER_TEMP/linked-issues.json"
-          gh issue list --repo "$REPO" --label "$ISSUE_LABEL" --state open \
-            --limit 500 --json number,body > "$RUNNER_TEMP/open-issues.json"
+          # Approved issue lookup, including closed issues; no PR association needed.
+          gh issue list --repo "$REPO" --label "$ISSUE_LABEL" --state all \
+            --limit 1000 --json number,body,labels | \
+            jq '[.[] | select(any(.labels[]; .name == "sbb-approved")) | {number,body}]' \
+            > "$RUNNER_TEMP/approved-issues.json"
 
       - name: Generate cards
         if: steps.find.outputs.any == 'true'
@@ -120,26 +108,32 @@ jobs:
               --before-sha "${{ steps.find.outputs.before }}" \
               --after-sha "${{ steps.find.outputs.after }}" \
               --submodule-url "$url" \
-              --issues "$RUNNER_TEMP/linked-issues.json" "$RUNNER_TEMP/open-issues.json" \
+              --issues "$RUNNER_TEMP/approved-issues.json" \
+              --matched-issue-output "$RUNNER_TEMP/issue-${dir##*/}.txt" \
               --projects-html "$PROJECTS_HTML"
             echo '::endgroup::'
           done < "$RUNNER_TEMP/added-sbbs.txt"
 
-      - name: Commit and push
+      - name: Commit, push and close completed submissions
         if: steps.find.outputs.any == 'true'
+        env:
+          PUSH_PAT: ${{ secrets.AUTO_MERGE_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          [[ -n "$PUSH_PAT" ]] || { echo '::error::AUTO_MERGE_TOKEN required'; exit 1; }
           if git diff --quiet -- "$PROJECTS_HTML"; then
             echo 'projects.html already up to date.'
-            exit 0
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- "$PROJECTS_HTML"
+            git commit -m 'Add Xplore project card(s) for new SBB submission(s)'
+            git push origin HEAD:refs/heads/main
           fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- "$PROJECTS_HTML"
-          git commit -m 'Add Xplore project card(s) for new SBB submission(s)'
-          # Refuse to silently fall back to GITHUB_TOKEN for a write operation.
-          if [[ -z "${{ secrets.AUTO_MERGE_TOKEN }}" ]]; then
-            echo '::error::AUTO_MERGE_TOKEN secret is required to push project cards.'
-            exit 1
-          fi
-          git push origin HEAD:refs/heads/main
+          for f in "$RUNNER_TEMP"/issue-*.txt; do
+            [[ -f "$f" ]] || continue
+            number="$(cat "$f")"
+            gh issue close "$number" --repo "$REPO" \
+              --comment 'SBB merged and Xplore project card published.'
+          done

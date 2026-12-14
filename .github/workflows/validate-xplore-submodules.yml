@@ -43,6 +43,9 @@ jobs:
               awk '($1 == ":000000" || $1 == ":160000") && $2 == "160000" {print $6}' > "$list"
           fi
           sort -u -o "$list" "$list"
+          if [[ "$EVENT_NAME" == pull_request && "${{ github.head_ref }}" == automation/sbb-issue-* && ! -s "$list" ]]; then
+            echo '::error::Approved SBB PR must add a gitlink'; exit 1
+          fi
           echo 'Selected SBBs:'
           cat "$list"
           echo "list=$list" >> "$GITHUB_OUTPUT"

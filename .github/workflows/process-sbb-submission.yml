@@ -1,30 +1,21 @@
-# Install as .github/workflows/process-sbb-submission.yml in renesas/xplore.
-# Maintainer approval is represented by applying the sbb-approved label.
-# Use the classic PAT stored as AUTO_MERGE_TOKEN for branch pushes and PR creation.
-# PAT-created PR events can trigger downstream pull_request validation workflows.
-# This workflow creates a PR only; it does not auto-merge or publish to R365.
+# One-click approval: an authorized maintainer applies sbb-approved to a submission.
 name: "🔀 Create SBB Submodule PR"
-
 on:
   issues:
     types: [labeled]
   workflow_dispatch:
     inputs:
       issue_number:
-        description: Approved SBB submission issue number
+        description: 'Previously approved submission issue number'
         required: true
         type: number
-
-# The PAT handles write operations; keep the built-in token read-only.
 permissions:
   contents: read
-  pull-requests: read
   issues: read
-
+  pull-requests: read
 concurrency:
   group: sbb-submission-${{ github.event.issue.number || inputs.issue_number }}
   cancel-in-progress: false
-
 jobs:
   create-submodule-pr:
     if: >-
@@ -34,206 +25,73 @@ jobs:
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+      REPO: ${{ github.repository }}
       ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
       APPROVER: ${{ github.actor }}
-      REPO: ${{ github.repository }}
-      BASE_BRANCH: main
-
     steps:
-      - name: Verify classic PAT is configured
-        shell: bash
+      - name: Verify maintainer and approval
         run: |
           set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo '::error::Missing Actions secret AUTO_MERGE_TOKEN'
-            exit 1
-          fi
-
-      - name: Load approved issue
-        shell: bash
-        run: |
-          set -euo pipefail
+          [[ -n "$GH_TOKEN" ]] || { echo '::error::Missing AUTO_MERGE_TOKEN'; exit 1; }
           [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
-          gh api "repos/$REPO/issues/$ISSUE_NUMBER" > /tmp/sbb-issue.json
-          python3 - <<'PYISSUE'
-          import json
-          from pathlib import Path
-          issue=json.loads(Path('/tmp/sbb-issue.json').read_text())
-          labels={x['name'] for x in issue['labels']}
-          if issue['state'] != 'open' or not {'sbb-submission','sbb-approved'} <= labels or 'pull_request' in issue:
-              raise SystemExit('Issue must be an open approved SBB submission')
-          PYISSUE
-
-      - name: Verify approver has write access
-        shell: bash
-        run: |
-          set -euo pipefail
-          permission="$(gh api "repos/$REPO/collaborators/$APPROVER/permission" --jq '.permission')"
-          case "$permission" in
-            admin|write|maintain) echo "Authorized maintainer: $APPROVER" ;;
-            *) echo "Approval requires write or maintain permission (got: $permission)" >&2; exit 1 ;;
-          esac
-
-      # Use the PAT for checkout and push so PR events can trigger CI workflows.
-      # Keep the submodule checkout disabled until the approved issue is validated.
-      - name: Checkout Xplore main
-        uses: actions/checkout@v6
-        with:
-          token: ${{ secrets.AUTO_MERGE_TOKEN }}
-          ref: main
-          persist-credentials: true
-          submodules: false
-          fetch-depth: 1
-
-      - name: Parse and validate SBB issue
-        id: submission
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json, os, re, subprocess, urllib.parse
-          from pathlib import Path
-
-          issue = json.loads(Path('/tmp/sbb-issue.json').read_text())
-          body = issue.get('body') or ''
-          
-          # GitHub issue forms render each field as a ### heading.
-          sections = {}
-          matches = list(re.finditer(r'^### ([^\n]+)\s*$', body, re.M))
-          for i, m in enumerate(matches):
-              end = matches[i + 1].start() if i + 1 < len(matches) else len(body)
-              sections[m.group(1).strip()] = body[m.end():end].strip()
-
-          def required(key):
-              value = sections.get(key, '').strip()
-              if not value or value == '_No response_':
-                  raise SystemExit(f'Missing issue form field: {key}')
-              if '\n' in value or '\r' in value:
-                  raise SystemExit(f'Field must be one line: {key}')
-              return value
-
-          name = required('SBB Repo Name')
-          marketing_name = required('SBB Marketing Name')
-          document_url = required('GitHub.io Document URL')
-          description = sections.get('SBB Description', '').strip()
-          project_type = required('Project Source Type')
-          if project_type not in ('CMAKE', 'RASC_CMAKE', 'Other'):
-              raise SystemExit('Invalid project source type')
-          boards = re.findall(r'^- \[x\] (FPB-RA(?:0L1|2E3|4E2|6E2|8E1))$', sections.get('Supported Boards', ''), re.M | re.I)
-          if not description or description == '_No response_':
-              raise SystemExit('Missing SBB Description')
-          doc_parsed = urllib.parse.urlsplit(document_url)
-          if doc_parsed.scheme != 'https' or doc_parsed.hostname != 'renesas.github.io' or doc_parsed.username or doc_parsed.password or doc_parsed.port:
-              raise SystemExit('Documentation URL must use https://renesas.github.io/')
-          url = required('GitHub Repository URL')
-          branch = required('Release Branch')
-          directory = required('Xplore Submodule Directory')
-          if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}', name) or name in ('.', '..'):
-              raise SystemExit('Invalid SBB name')
-          if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,127}', branch) or '..' in branch or branch.endswith(('/', '.lock')) or branch.startswith('-') or '@{' in branch or '//' in branch:
-              raise SystemExit('Invalid release branch')
-          expected = f'software-building-blocks/{name}'
-          if directory != expected:
-              raise SystemExit(f'Target directory must be {expected}')
-          if Path(directory).exists():
-              raise SystemExit(f'Target already exists: {directory}')
-
-          parsed = urllib.parse.urlsplit(url)
-          if (parsed.scheme != 'https' or parsed.hostname != 'github.com' or
-                  parsed.port is not None or parsed.username is not None or
-                  parsed.password is not None or parsed.query or parsed.fragment):
-              raise SystemExit('Only public https://github.com/OWNER/REPO URLs are allowed')
-          repo_path = parsed.path.removesuffix('.git').strip('/')
-          if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo_path):
-              raise SystemExit('Repository URL must identify a GitHub owner and repository')
-          canonical_url = f'https://github.com/{repo_path}.git'
-          
-          # Check that the release branch is remotely accessible, without executing SBB code.
-          result = subprocess.run(
-              ['git', '-c', 'protocol.file.allow=never', 'ls-remote', '--exit-code',
-               '--heads', canonical_url, f'refs/heads/{branch}'],
-              capture_output=True, text=True, timeout=60)
-          if result.returncode or not result.stdout.strip():
-              raise SystemExit(f'Cannot access release branch {branch} at {canonical_url}')
-
-          # Keep all user-provided text out of shell interpolation.
-          metadata = {'marketing_name': marketing_name, 'document_url': document_url,
-                      'description': description, 'project_type': project_type,
-                      'boards': boards,
-                      'additional': sections.get('Additional Information', '').strip()}
-          Path('/tmp/sbb-submission-details.json').write_text(json.dumps(metadata))
-          outputs = {
-              'name': name, 'url': canonical_url, 'branch': branch,
-              'directory': directory,
-              'pr_branch': f'automation/sbb-issue-{os.environ["ISSUE_NUMBER"]}'
+          permission="$(gh api "repos/$REPO/collaborators/$APPROVER/permission" --jq .permission)"
+          [[ "$permission" == admin || "$permission" == maintain ]] || {
+            echo '::error::Only maintainers or admins can approve submissions'; exit 1;
           }
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-              for key, value in outputs.items():
-                  print(f'{key}={value}', file=out)
-          PY
+          gh api "repos/$REPO/issues/$ISSUE_NUMBER" > "$RUNNER_TEMP/issue.json"
+          jq -e '.state == "open" and (has("pull_request") | not) and
+            ([.labels[].name] | index("sbb-submission") != null and index("sbb-approved") != null)' \
+            "$RUNNER_TEMP/issue.json" >/dev/null
 
-      # Create an isolated proposal branch; never overwrite an existing branch.
-      - name: Create submodule commit and push branch
-        shell: bash
-        env:
-          SBB_URL: ${{ steps.submission.outputs.url }}
-          SBB_BRANCH: ${{ steps.submission.outputs.branch }}
-          SBB_DIRECTORY: ${{ steps.submission.outputs.directory }}
-          PR_BRANCH: ${{ steps.submission.outputs.pr_branch }}
+      - name: Checkout main with PAT
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          submodules: false
+          token: ${{ secrets.AUTO_MERGE_TOKEN }}
+          persist-credentials: true
+
+      - name: Validate submission again before creating PR
+        id: submission
         run: |
           set -euo pipefail
-          # Never overwrite an existing automation branch for this issue.
-          if git ls-remote --exit-code --heads origin "refs/heads/$PR_BRANCH" >/dev/null 2>&1; then
-            echo "Branch $PR_BRANCH already exists. Review its existing PR." >&2
-            exit 1
+          python3 .github/scripts/validate-sbb-submission.py \
+            --issue-json "$RUNNER_TEMP/issue.json" --output "$RUNNER_TEMP/submission.json"
+          # No duplicate directory or existing automation branch.
+          dir="$(jq -r .directory "$RUNNER_TEMP/submission.json")"
+          [[ ! -e "$dir" ]] || { echo "::error::Submodule already exists: $dir"; exit 1; }
+          ! git ls-files --error-unmatch "$dir" >/dev/null 2>&1 || exit 1
+          ! git config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk '{print $2}' | grep -Fxq "$dir" || exit 1
+          branch="automation/sbb-issue-$ISSUE_NUMBER"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "::error::Branch $branch already exists; review the existing PR"; exit 1
           fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Create submodule branch and PR
+        env:
+          PR_BRANCH: ${{ steps.submission.outputs.branch }}
+        run: |
+          set -euo pipefail
+          name="$(jq -r .name "$RUNNER_TEMP/submission.json")"
+          url="$(jq -r .url "$RUNNER_TEMP/submission.json")"
+          track="$(jq -r .branch "$RUNNER_TEMP/submission.json")"
+          dir="$(jq -r .directory "$RUNNER_TEMP/submission.json")"
           git switch -c "$PR_BRANCH"
-          git -c protocol.file.allow=never submodule add -b "$SBB_BRANCH" -- "$SBB_URL" "$SBB_DIRECTORY"
-          git add -- .gitmodules "$SBB_DIRECTORY"
+          git -c protocol.file.allow=never submodule add -b "$track" -- "$url" "$dir"
+          git add -- .gitmodules "$dir"
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -m "Add $SBB_DIRECTORY (issue #$ISSUE_NUMBER)"
+              commit -m "Add SBB submodule $name (issue #$ISSUE_NUMBER)"
           git push --set-upstream origin "$PR_BRANCH"
-
-      # PAT-authenticated PR creation allows downstream PR checks to run.
-      - name: Open PR for maintainer review
-        shell: bash
-        env:
-          SBB_NAME: ${{ steps.submission.outputs.name }}
-          SBB_URL: ${{ steps.submission.outputs.url }}
-          SBB_BRANCH: ${{ steps.submission.outputs.branch }}
-          SBB_DIRECTORY: ${{ steps.submission.outputs.directory }}
-          PR_BRANCH: ${{ steps.submission.outputs.pr_branch }}
-        run: |
-          set -euo pipefail
-          body_file="$(mktemp)"
           {
-            printf '## SBB submission\n\n'
-            printf 'Automated proposal for issue #%s.\n\n' "$ISSUE_NUMBER"
-            printf -- '- SBB: `%s`\n' "$SBB_NAME"
-            printf -- '- Repository: %s\n' "$SBB_URL"
-            printf -- '- Release branch: `%s`\n' "$SBB_BRANCH"
-              printf -- '- Target: `%s`\n' "$SBB_DIRECTORY"
-            python3 - <<'PYDETAILS'
-          import json
-          from pathlib import Path
-          d = json.loads(Path('/tmp/sbb-submission-details.json').read_text())
-          with open('/tmp/sbb-pr-details.md', 'w') as f:
-              for label, key in [('Marketing name', 'marketing_name'), ('Documentation', 'document_url'), ('Project type', 'project_type')]:
-                  print(f'- {label}: {d[key]}', file=f)
-              print('- Supported boards: ' + (', '.join(d['boards']) or 'None selected'), file=f)
-              print('\n### Description\n', d['description'], file=f)
-              if d['additional'] and d['additional'] != '_No response_':
-                  print('\n### Additional information\n', d['additional'], file=f)
-          PYDETAILS
-            cat /tmp/sbb-pr-details.md
-              printf '\n'
-            printf '## Maintainer checklist\n\n'
-            printf -- '- [ ] Review repository provenance and contents\n'
-            printf -- '- [ ] Verify metadata.r365.xml and project directories\n'
-            printf -- '- [ ] Confirm Xplore validation checks pass\n'
-            printf -- '- [ ] Approve before merging\n\n'
-            printf 'Closes #%s\n' "$ISSUE_NUMBER"
-          } > "$body_file"
-          gh pr create --repo "$REPO" --base "$BASE_BRANCH" --head "$PR_BRANCH" \
-            --title "Add $SBB_NAME SBB submodule" --body-file "$body_file"
+            printf 'Automated approved SBB submission #%s.\n\n' "$ISSUE_NUMBER"
+            printf -- '- Repository: `%s`\n' "$url"
+            printf -- '- Release branch: `%s`\n' "$track"
+            printf -- '- Target: `%s`\n\n' "$dir"
+            printf 'The PR will be merged only after Xplore SBB validation passes.\n\n'
+            printf 'Refs #%s\n' "$ISSUE_NUMBER"
+          } > "$RUNNER_TEMP/pr-body.md"
+          gh pr create -R "$REPO" --base main --head "$PR_BRANCH" \
+            --title "Add $name SBB submodule" --body-file "$RUNNER_TEMP/pr-body.md"
