@@ -34,11 +34,17 @@ jobs:
           PAT: ${{ secrets.AUTO_MERGE_TOKEN }}
         run: |
           [[ -n "$PAT" ]] || { echo '::error::Missing AUTO_MERGE_TOKEN'; exit 1; }
+      - name: Resolve upstream SBB SHAs via GraphQL
+        env:
+          GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+          GRAPHQL_REPORT: ${{ runner.temp }}/sbb-graphql-report.json
+        run: python3 .github/scripts/scan-sbb-graphql.py
       - name: Scan, validate, and merge submodule updates
         env:
           GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
           REPO: ${{ github.repository }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
           SBB_FILTER: ${{ inputs.sbb || '' }}
+          GRAPHQL_REPORT: ${{ runner.temp }}/sbb-graphql-report.json
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || 'false' }}
         run: bash .github/scripts/check-sbb-updates.sh

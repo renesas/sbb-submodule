@@ -40,7 +40,25 @@ for key in "${keys[@]}"; do
     echo "::error::Invalid submodule configuration for $path"; ((failed+=1)); echo '::endgroup::'; continue
   fi
   # Resolve the latest commit on the configured upstream tracking branch.
-  remote=$(git ls-remote "$url" "refs/heads/$track" | awk 'NR==1 {print $1}')
+  remote=""
+  # Use GraphQL only when repository URL and tracked branch agree.
+  # Unknown results use the original git ls-remote path.
+  if [[ -n "${GRAPHQL_REPORT:-}" && -s "$GRAPHQL_REPORT" ]]; then
+    gql=$(jq -c --arg path "$path" '.[] | select(.path == $path)' "$GRAPHQL_REPORT" | head -n 1)
+    if [[ -n "$gql" ]]; then
+      gql_url=$(jq -r '.url // ""' <<< "$gql")
+      gql_branch=$(jq -r '.branch // ""' <<< "$gql")
+      gql_sha=$(jq -r '.latest // ""' <<< "$gql")
+      if [[ "$gql_url" == "$url" && "$gql_branch" == "$track" && "$gql_sha" =~ ^[0-9a-f]{40}$ ]]; then
+        remote="$gql_sha"
+        echo "[GRAPHQL] $name: $remote"
+      fi
+    fi
+  fi
+  if [[ -z "$remote" ]]; then
+    echo "[FALLBACK] git ls-remote: $name"
+    remote=$(git ls-remote "$url" "refs/heads/$track" | awk 'NR==1 {print $1}')
+  fi
   if [[ ! "$remote" =~ ^[0-9a-f]{40}$ ]]; then
     echo "::error::Cannot resolve upstream $track for $name"; ((failed+=1)); echo '::endgroup::'; continue
   fi
