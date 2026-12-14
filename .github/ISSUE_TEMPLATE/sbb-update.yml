@@ -1,0 +1,44 @@
+name: "SBB Update Request"
+description: Request a specific commit for an existing Xplore SBB. Maintainer review and manual merge are required.
+title: "[SBB Update]: "
+labels:
+  - "sbb-update"
+body:
+  - type: markdown
+    attributes:
+      value: "Submit an exact 40-character commit SHA. No update PR is merged automatically."
+  - type: input
+    id: sbb-name
+    attributes:
+      label: SBB Repo Name
+      placeholder: smooth-lighting
+    validations:
+      required: true
+  - type: input
+    id: repository-url
+    attributes:
+      label: GitHub Repository URL
+      placeholder: https://github.com/renesas/smooth-lighting
+    validations:
+      required: true
+  - type: input
+    id: release-branch
+    attributes:
+      label: Release Branch
+      value: release
+    validations:
+      required: true
+  - type: input
+    id: commit-sha
+    attributes:
+      label: Commit SHA
+      description: Exact full SHA to pin in Xplore; must be reachable from release branch.
+    validations:
+      required: true
+  - type: textarea
+    id: update-description
+    attributes:
+      label: Update Description
+      description: Explain what is ready for maintainer review.
+    validations:
+      required: true

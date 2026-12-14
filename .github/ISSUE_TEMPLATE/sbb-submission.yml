@@ -15,7 +15,7 @@ body:
       value: |
         ## Submit a Software Building Block
         Use this form to request adding an SBB repository to Xplore.
-        After automated preflight, a maintainer applies sbb-approved once. Automation creates and validates the PR, merges it, and publishes the project card.
+        Automation pins the exact requested SHA and opens a PR for maintainer review and manual merge.
   - type: input
     id: sbb-name
     attributes:
@@ -64,6 +64,14 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: commit-sha
+    attributes:
+      label: Commit SHA
+      description: Full 40-character SHA of the exact release-branch commit to submit.
+      placeholder: "0123456789abcdef0123456789abcdef01234567"
+    validations:
+      required: true
   - type: textarea
     id: description
     attributes:

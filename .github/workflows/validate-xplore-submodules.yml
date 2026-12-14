@@ -50,6 +50,21 @@ jobs:
           cat "$list"
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
+      - name: Guard requested updates against stale base
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'automation/sbb-update-issue-')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r path; do
+            [[ -n "$path" ]] || continue
+            old="$(git rev-parse "$BASE_SHA:$path")"
+            proposed="$(git rev-parse "$HEAD_SHA:$path")"
+            [[ "$old" != "$proposed" ]] || { echo "::error::$path has no change"; exit 1; }
+            echo "[CHECK] $path $old -> $proposed"
+          done < "${{ steps.select.outputs.list }}"
+          echo '::notice::Require branch to be up to date before merging; this check alone does not protect against a later main update.'
       - name: Initialize and validate selected SBBs
         env:
           SBB_LIST: ${{ steps.select.outputs.list }}

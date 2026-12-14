@@ -1,4 +1,4 @@
-name: "🔄 Sync SBB Submodule Updates"
+name: "🔎 Discover SBB Candidate SHAs"
 on:
   schedule:
     - cron: '3 17 * * *'
@@ -6,45 +6,55 @@ on:
   workflow_dispatch:
     inputs:
       sbb:
-        description: 'Optional SBB directory name (blank checks all)'
+        description: Optional SBB name (blank scans all)
         required: false
         type: string
-      dry_run:
-        description: 'Validate only; no branches, PRs, or merges'
-        type: boolean
-        default: true
 permissions:
   contents: read
+  issues: write
 concurrency:
-  group: sbb-updates-${{ github.repository }}
+  group: sbb-candidate-scan-${{ github.repository }}
   cancel-in-progress: false
 jobs:
-  check:
+  scan:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout using PAT for downstream push events
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
-          token: ${{ secrets.AUTO_MERGE_TOKEN }}
+          ref: main
           fetch-depth: 0
           submodules: false
-          persist-credentials: true
-      - name: Validate PAT configuration
+          persist-credentials: false
+      - name: Resolve branch tips with GraphQL
         env:
-          PAT: ${{ secrets.AUTO_MERGE_TOKEN }}
-        run: |
-          [[ -n "$PAT" ]] || { echo '::error::Missing AUTO_MERGE_TOKEN'; exit 1; }
-      - name: Resolve upstream SBB SHAs via GraphQL
-        env:
-          GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
-          GRAPHQL_REPORT: ${{ runner.temp }}/sbb-graphql-report.json
+          GH_TOKEN: ${{ github.token }}
+          GRAPHQL_REPORT: ${{ runner.temp }}/graphql.json
         run: python3 .github/scripts/scan-sbb-graphql.py
-      - name: Scan, validate, and merge submodule updates
+      - name: Build candidate inventory without PRs
         env:
-          GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
-          REPO: ${{ github.repository }}
-          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          GRAPHQL_REPORT: ${{ runner.temp }}/graphql.json
+          CANDIDATE_DIR: ${{ runner.temp }}/sbb-candidates
           SBB_FILTER: ${{ inputs.sbb || '' }}
-          GRAPHQL_REPORT: ${{ runner.temp }}/sbb-graphql-report.json
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || 'false' }}
-        run: bash .github/scripts/check-sbb-updates.sh
+        run: |
+          python3 .github/scripts/build-sbb-candidates.py
+          cat "$CANDIDATE_DIR/dashboard.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload complete inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbb-candidate-shas
+          path: ${{ runner.temp }}/sbb-candidates/
+          retention-days: 30
+      - name: Update maintainer dashboard issue
+        if: inputs.sbb == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DASHBOARD: ${{ runner.temp }}/sbb-candidates/dashboard.md
+        run: |
+          set -euo pipefail
+          number="$(gh issue list -R "$REPO" --state open --limit 100 --json number,title --jq '.[] | select(.title == "SBB Candidate Updates Dashboard") | .number' | head -n 1)"
+          if [[ -n "$number" ]]; then
+            gh issue edit "$number" -R "$REPO" --body-file "$DASHBOARD"
+          else
+            gh issue create -R "$REPO" --title 'SBB Candidate Updates Dashboard' --body-file "$DASHBOARD"
+          fi

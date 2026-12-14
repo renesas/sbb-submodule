@@ -76,6 +76,8 @@ jobs:
           dir="$(jq -r .directory "$RUNNER_TEMP/submission.json")"
           git switch -c "$PR_BRANCH"
           git -c protocol.file.allow=never submodule add -b "$track" -- "$url" "$dir"
+          sha="$(jq -r .sha "$RUNNER_TEMP/submission.json")"
+          git -C "$dir" checkout --detach "$sha"
           git add -- .gitmodules "$dir"
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
@@ -85,7 +87,8 @@ jobs:
             printf 'Automated SBB submission #%s.\n\n' "$ISSUE_NUMBER"
             printf -- '- Repository: `%s`\n' "$url"
             printf -- '- Release branch: `%s`\n' "$track"
-            printf -- '- Target: `%s`\n\n' "$dir"
+            printf -- '- Target: `%s`\n' "$dir"
+            printf -- '- Submitted SHA: `%s`\n\n' "$sha"
             printf 'A maintainer must approve this PR; required checks must pass before merging.\n\n'
             printf 'Refs #%s\n' "$ISSUE_NUMBER"
           } > "$RUNNER_TEMP/pr-body.md"
@@ -93,12 +96,4 @@ jobs:
             --title "Add $name SBB submodule" --body-file "$RUNNER_TEMP/pr-body.md")"
           echo "Created $pr_url"
           echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
-
-      - name: Enable auto-merge if repository rules allow it
-        if: steps.create_pr.outputs.pr_url != ''
-        env:
-          PR_URL: ${{ steps.create_pr.outputs.pr_url }}
-        run: |
-          python3 .github/scripts/enable-sbb-auto-merge.py \
-            --repo "$REPO" --pr "$PR_URL"
 

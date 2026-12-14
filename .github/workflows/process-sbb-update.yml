@@ -1,0 +1,67 @@
+name: "📌 Create Requested SBB Update PR"
+on:
+  issues:
+    types: [opened, edited, reopened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: SBB Update Request issue number
+        required: true
+        type: number
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+concurrency:
+  group: sbb-update-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+jobs:
+  create-update-pr:
+    if: github.event_name == 'workflow_dispatch' || (contains(github.event.issue.labels.*.name, 'sbb-update') && github.event.issue.state == 'open')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+      REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number || inputs.issue_number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          submodules: false
+          token: ${{ secrets.AUTO_MERGE_TOKEN }}
+      - name: Verify request and exact commit
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          gh api "repos/$REPO/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
+          jq -e '.state == "open" and (has("pull_request") | not) and ([.labels[].name] | index("sbb-update") != null)' "$RUNNER_TEMP/issue.json"
+          python3 .github/scripts/sbb-update-request.py --issue "$RUNNER_TEMP/issue.json" --output "$RUNNER_TEMP/update.json"
+      - name: Create exact-SHA PR without auto-merge
+        run: |
+          set -euo pipefail
+          path="$(jq -r .path "$RUNNER_TEMP/update.json")"
+          sha="$(jq -r .sha "$RUNNER_TEMP/update.json")"
+          old="$(jq -r .old "$RUNNER_TEMP/update.json")"
+          branch="automation/sbb-update-issue-$ISSUE"
+          if gh pr list -R "$REPO" --state open --head "$branch" --json number --jq '.[0].number // empty' | grep -q .; then
+            echo '::notice::An update PR already exists for this issue; review it instead of overwriting.'
+            exit 0
+          fi
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo '::error::Automation branch already exists; inspect it before retrying.'; exit 1
+          fi
+          git switch -c "$branch"
+          git update-index --add --cacheinfo "160000,$sha,$path"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update $path to requested SHA (issue #$ISSUE)"
+          git push -u origin "$branch"
+          {
+            echo "Contributor-requested SBB update."
+            echo
+            printf -- '- Target: `%s`\n- Xplore SHA: `%s`\n- Requested SHA: `%s`\n' "$path" "$old" "$sha"
+            echo
+            echo 'Maintainer must review validation, verify requested SHA still matches the issue, and merge manually. No auto-merge.'
+            echo
+            echo "Refs #$ISSUE"
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create -R "$REPO" --base main --head "$branch" --title "Update ${path##*/} to ${sha:0:12} (request #$ISSUE)" --body-file "$RUNNER_TEMP/body.md"

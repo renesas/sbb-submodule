@@ -43,6 +43,9 @@ def validate(issue, remote=True):
     if (not BRANCH.fullmatch(branch) or '..' in branch or '//' in branch or
             branch.endswith(('/', '.lock')) or '@{' in branch):
         raise ValueError('Invalid Release Branch')
+    sha = required('Commit SHA').lower()
+    if not re.fullmatch(r'[0-9a-f]{40}', sha):
+        raise ValueError('Commit SHA must be exactly 40 hex characters')
     doc = required('GitHub.io Document URL')
     d = urlsplit(doc)
     if (d.scheme != 'https' or d.netloc.lower() != 'renesas.github.io' or
@@ -69,7 +72,16 @@ def validate(issue, remote=True):
                                 text=True, capture_output=True, timeout=75)
         if result.returncode or not result.stdout.strip():
             raise ValueError(f'Release branch {branch} is not publicly reachable')
-    return {'name': name, 'url': f'https://github.com/renesas/{name}.git',
+    if remote:
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            subprocess.run(['git','init','-q',td],check=True,timeout=20)
+            fetched=subprocess.run(['git','-C',td,'-c','protocol.file.allow=never','fetch','-q','--no-tags',f'https://github.com/renesas/{name}.git',f'refs/heads/{branch}'],capture_output=True,text=True,timeout=120)
+            if fetched.returncode: raise ValueError('Cannot fetch release branch: '+fetched.stderr[-300:])
+            exists=subprocess.run(['git','-C',td,'cat-file','-e',f'{sha}^{{commit}}'],capture_output=True)
+            ancestor=subprocess.run(['git','-C',td,'merge-base','--is-ancestor',sha,'FETCH_HEAD']) if exists.returncode == 0 else None
+            if ancestor is None or ancestor.returncode: raise ValueError('SHA is not reachable from release branch')
+    return {'sha': sha, 'name': name, 'url': f'https://github.com/renesas/{name}.git',
             'branch': branch, 'directory': path, 'marketing_name': marketing,
             'document_url': f'https://renesas.github.io/{name}/',
             'description': description, 'project_type': project_type,
