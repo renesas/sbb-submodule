@@ -1,12 +1,12 @@
-# One-click approval: an authorized maintainer applies sbb-approved to a submission.
+# Automatically propose a PR from a validated issue; native PR review is the approval gate.
 name: "🔀 Create SBB Submodule PR"
 on:
   issues:
-    types: [labeled]
+    types: [opened, edited, reopened]
   workflow_dispatch:
     inputs:
       issue_number:
-        description: 'Previously approved submission issue number'
+        description: 'SBB submission issue number (retry after fixing the form)'
         required: true
         type: number
 permissions:
@@ -19,28 +19,23 @@ concurrency:
 jobs:
   create-submodule-pr:
     if: >-
-      (github.event_name == 'workflow_dispatch' || github.event.label.name == 'sbb-approved') &&
-      (github.event_name == 'workflow_dispatch' || (contains(github.event.issue.labels.*.name, 'sbb-submission') && github.event.issue.state == 'open'))
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.issue.labels.*.name, 'sbb-submission') && github.event.issue.state == 'open')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
       REPO: ${{ github.repository }}
       ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
-      APPROVER: ${{ github.actor }}
     steps:
-      - name: Verify maintainer and approval
+      - name: Verify submission issue
         run: |
           set -euo pipefail
           [[ -n "$GH_TOKEN" ]] || { echo '::error::Missing AUTO_MERGE_TOKEN'; exit 1; }
           [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
-          permission="$(gh api "repos/$REPO/collaborators/$APPROVER/permission" --jq .permission)"
-          [[ "$permission" == admin || "$permission" == maintain ]] || {
-            echo '::error::Only maintainers or admins can approve submissions'; exit 1;
-          }
           gh api "repos/$REPO/issues/$ISSUE_NUMBER" > "$RUNNER_TEMP/issue.json"
           jq -e '.state == "open" and (has("pull_request") | not) and
-            ([.labels[].name] | index("sbb-submission") != null and index("sbb-approved") != null)' \
+            ([.labels[].name] | index("sbb-submission") != null)' \
             "$RUNNER_TEMP/issue.json" >/dev/null
 
       - name: Checkout main with PAT
@@ -86,12 +81,19 @@ jobs:
               commit -m "Add SBB submodule $name (issue #$ISSUE_NUMBER)"
           git push --set-upstream origin "$PR_BRANCH"
           {
-            printf 'Automated approved SBB submission #%s.\n\n' "$ISSUE_NUMBER"
+            printf 'Automated SBB submission #%s.\n\n' "$ISSUE_NUMBER"
             printf -- '- Repository: `%s`\n' "$url"
             printf -- '- Release branch: `%s`\n' "$track"
             printf -- '- Target: `%s`\n\n' "$dir"
-            printf 'The PR will be merged only after Xplore SBB validation passes.\n\n'
+            printf 'Native maintainer PR approval and all required validation checks are mandatory before auto-merge.\n\n'
             printf 'Refs #%s\n' "$ISSUE_NUMBER"
           } > "$RUNNER_TEMP/pr-body.md"
-          gh pr create -R "$REPO" --base main --head "$PR_BRANCH" \
-            --title "Add $name SBB submodule" --body-file "$RUNNER_TEMP/pr-body.md"
+          pr_url="$(gh pr create -R "$REPO" --base main --head "$PR_BRANCH" \
+            --title "Add $name SBB submodule" --body-file "$RUNNER_TEMP/pr-body.md")"
+          echo "Created $pr_url"
+          # GitHub auto-merge waits for the native approving review and all required checks.
+          # This must not use an identity with ruleset bypass permissions.
+          gh pr merge "$pr_url" -R "$REPO" --auto --squash --delete-branch
+          gh issue comment "$ISSUE_NUMBER" -R "$REPO" \
+            --body "SBB PR created: $pr_url. A maintainer must approve the PR; required checks must pass before auto-merge."
+

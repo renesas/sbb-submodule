@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$RESULT" == success ]]; then
-            msg='✅ SBB submission preflight passed. A maintainer may apply `sbb-approved` to authorize integration.'
+            msg='✅ SBB submission preflight passed. An SBB pull request is created automatically; a maintainer must approve the PR before merging.'
           else
             msg="❌ SBB submission preflight failed. Correct the form and retry.\n\n\`\`\`text\n$(tail -n 15 "$RUNNER_TEMP/result.log")\n\`\`\`"
           fi

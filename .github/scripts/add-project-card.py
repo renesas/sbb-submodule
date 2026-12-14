@@ -85,8 +85,8 @@ def find_issue(issue_files, sbb_dir, issue_number):
         fail(f"Expected issue #{issue_number} exactly once; found {len(matches)}")
     issue = matches[0]
     labels = {label["name"] for label in issue.get("labels", [])}
-    if not {"sbb-submission", "sbb-approved"} <= labels:
-        fail(f"Issue #{issue_number} is not an approved SBB submission")
+    if "sbb-submission" not in labels:
+        fail(f"Issue #{issue_number} is not an SBB submission")
     fields = parse_form(issue.get("body") or "")
     requested = norm_dir(fields.get(F_DIR, ""))
     if not requested:
