@@ -1,4 +1,4 @@
-name: add-project-card
+name: "🗃️ Add SBB Project Card"
 run-name: Add project cards for newly merged SBBs
 
 # Run after new submodules are pushed to main, not while the PR is under review.
