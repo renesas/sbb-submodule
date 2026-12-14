@@ -2,6 +2,8 @@ name: "📋 Validate SBB Submission"
 on:
   issues:
     types: [opened, edited, reopened]
+env:
+  SBB_GITHUB_OWNER: ${{ vars.SBB_GITHUB_OWNER || 'renesas' }}
 permissions:
   issues: write
   contents: read

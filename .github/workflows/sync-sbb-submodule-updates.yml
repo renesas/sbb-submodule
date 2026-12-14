@@ -46,6 +46,7 @@ jobs:
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
           SBB_FILTER: ${{ inputs.sbb || '' }}
           BATCH_SIZE: "10"
+          AUTO_MERGE_REPOS: ${{ vars.AUTO_MERGE_REPOS || 'renesas/xplore,renesas/sbb-submodule' }}
           GRAPHQL_REPORT: ${{ runner.temp }}/sbb-graphql-report.json
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || 'false' }}
         run: bash .github/scripts/check-sbb-updates.sh

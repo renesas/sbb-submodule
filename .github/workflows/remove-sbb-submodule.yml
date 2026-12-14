@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: xplore-remove-submodule-main
+  group: remove-submodule-${{ github.repository }}-main
   cancel-in-progress: false
 
 jobs:

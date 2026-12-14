@@ -18,11 +18,13 @@ on:
         required: false
         type: string
 
+env:
+  SBB_GITHUB_OWNER: ${{ vars.SBB_GITHUB_OWNER || 'renesas' }}
 permissions:
   contents: read
 
 concurrency:
-  group: xplore-project-card-main
+  group: project-card-${{ github.repository }}-main
   cancel-in-progress: false
 
 jobs:

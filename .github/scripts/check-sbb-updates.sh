@@ -6,6 +6,9 @@ set -Eeuo pipefail
 # Configuration comes from the calling GitHub Actions workflow.
 repo="${REPO:-${GITHUB_REPOSITORY:-}}"
 base="${BASE_BRANCH:-main}"
+# Set AUTO_MERGE_REPOS to a comma-separated list of repositories allowed to request auto-merge.
+# Defaults cover production Xplore and the sbb-submodule test repository.
+auto_merge_repos="${AUTO_MERGE_REPOS:-renesas/xplore,renesas/sbb-submodule}"
 dry="${DRY_RUN:-true}"
 filter="${SBB_FILTER:-}"
 validator="${SBB_VALIDATOR:-.github/scripts/validate-sbb-directory.sh}"
@@ -123,8 +126,7 @@ else
     fi
     rm -f "$body"
     pr="${pr_url##*/}"; ((created+=1)); echo "Created batch PR $pr_url"
-    if [[ "$repo" == "renesas/sbb-submodule" ||
-          "$repo" == "renesas/xplore" ]]; then
+    if [[ ",$auto_merge_repos," == *",$repo,"* ]]; then
       # Native auto-merge must honor required checks and review rules.
       if gh pr merge "$pr" -R "$repo" --auto --squash --delete-branch; then
         echo "Auto-merge requested for batch PR #$pr; R365 dispatches follow its eventual merge"

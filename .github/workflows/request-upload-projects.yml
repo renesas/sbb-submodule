@@ -135,8 +135,8 @@ jobs:
         with:
           client-id: ${{ vars.R365_GITHUB_APP_CLIENT_ID }}
           private-key: ${{ secrets.R365_GITHUB_APP_PRIVATE_KEY }}
-          owner: renesas
-          repositories: r365_upload_script
+          owner: ${{ vars.R365_UPLOADER_OWNER || github.repository_owner }}
+          repositories: ${{ vars.R365_UPLOADER_REPO || 'r365_upload_script' }}
       - name: Dispatch private R365 uploader
         if: steps.discover.outputs.paths != ''
         shell: bash
@@ -146,6 +146,8 @@ jobs:
           BEFORE: ${{ steps.discover.outputs.before }}
           AFTER: ${{ steps.commits.outputs.after }}
           REPO: ${{ github.repository }}
+          UPLOADER_OWNER: ${{ vars.R365_UPLOADER_OWNER || github.repository_owner }}
+          UPLOADER_REPO: ${{ vars.R365_UPLOADER_REPO || 'r365_upload_script' }}
           ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || env.R365_ENVIRONMENT }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.dry_run) || env.R365_DRY_RUN }}
           SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_scope || env.UPLOAD_SCOPE }}
@@ -153,7 +155,7 @@ jobs:
           set -euo pipefail
           while IFS= read -r path; do
             [[ -n "$path" ]] || continue
-            jq -n --arg repo "$REPO" --arg path "$path" --arg before "$BEFORE" --arg after "$AFTER" --arg environment "$ENVIRONMENT" --arg dry "$DRY_RUN" --arg scope "$SCOPE" '{event_type:"r365-project-upload",client_payload:{source_repository:$repo,sbb_path:$path,before_sha:$before,source_sha:$after,source_ref:"main",environment:$environment,dry_run:$dry,upload_scope:$scope}}' > /tmp/dispatch.json
-            gh api --method POST /repos/renesas/r365_upload_script/dispatches --input /tmp/dispatch.json
+            jq -n --arg repo "$REPO" --arg path "$path" --arg before "$BEFORE" --arg after "$AFTER" --arg environment "$ENVIRONMENT" --arg dry "$DRY_RUN" --arg scope "$SCOPE" --arg ref "${GITHUB_REF_NAME:-main}" '{event_type:"r365-project-upload",client_payload:{source_repository:$repo,sbb_path:$path,before_sha:$before,source_sha:$after,source_ref:$ref,environment:$environment,dry_run:$dry,upload_scope:$scope}}' > /tmp/dispatch.json
+            gh api --method POST /repos/$UPLOADER_OWNER/$UPLOADER_REPO/dispatches --input /tmp/dispatch.json
             echo "[REQUESTED] $path before=$BEFORE after=$AFTER environment=$ENVIRONMENT dry_run=$DRY_RUN"
           done <<< "$PATHS"
