@@ -136,7 +136,7 @@ body:
           required: true
 
         - label: >
-            The repository has a index.html file.
+            The repository has a index.html file or a build-deploy-github-page.yml file.
           required: true
 
         - label: >
