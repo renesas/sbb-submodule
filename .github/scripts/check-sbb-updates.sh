@@ -123,7 +123,8 @@ else
     fi
     rm -f "$body"
     pr="${pr_url##*/}"; ((created+=1)); echo "Created batch PR $pr_url"
-    if [[ "$repo" == renesas/sbb-submodule ]]; then
+    if [[ "$repo" == "renesas/sbb-submodule" ||
+          "$repo" == "renesas/xplore" ]]; then
       # Native auto-merge must honor required checks and review rules.
       if gh pr merge "$pr" -R "$repo" --auto --squash --delete-branch; then
         echo "Auto-merge requested for batch PR #$pr; R365 dispatches follow its eventual merge"
