@@ -77,19 +77,23 @@ def norm_dir(path):
     return path.strip().strip("/")
 
 
-def find_issue(issue_files, sbb_dir):
-    matches = []
-    for f in issue_files:
-        for issue in json.loads(Path(f).read_text()):
-            fields = parse_form(issue.get("body") or "")
-            requested = norm_dir(fields.get(F_DIR, ""))
-            if not requested and fields.get(F_NAME, ""):
-                requested = f"software-building-blocks/{fields[F_NAME].strip()}"
-            if requested == norm_dir(sbb_dir):
-                matches.append((issue["number"], fields))
-    if len(matches) > 1:
-        fail(f"Multiple approved issues match {sbb_dir}; resolve ambiguity before publishing")
-    return matches[0] if matches else (None, None)
+def find_issue(issue_files, sbb_dir, issue_number):
+    """Use the single issue explicitly linked to the merged PR, never directory search."""
+    candidates = [issue for file in issue_files for issue in json.loads(Path(file).read_text())]
+    matches = [issue for issue in candidates if issue.get("number") == issue_number]
+    if len(matches) != 1:
+        fail(f"Expected issue #{issue_number} exactly once; found {len(matches)}")
+    issue = matches[0]
+    labels = {label["name"] for label in issue.get("labels", [])}
+    if not {"sbb-submission", "sbb-approved"} <= labels:
+        fail(f"Issue #{issue_number} is not an approved SBB submission")
+    fields = parse_form(issue.get("body") or "")
+    requested = norm_dir(fields.get(F_DIR, ""))
+    if not requested:
+        requested = f"software-building-blocks/{fields.get(F_NAME, '').strip()}"
+    if requested != norm_dir(sbb_dir):
+        fail(f"Issue #{issue_number} targets {requested}, not {sbb_dir}")
+    return issue_number, fields
 
 
 def parse_repo(url):
@@ -175,15 +179,16 @@ def main():
     ap.add_argument("--before-sha", required=True)
     ap.add_argument("--after-sha", required=True)
     ap.add_argument("--issues", nargs="+", required=True)
+    ap.add_argument("--issue-number", type=int, required=True)
+    ap.add_argument("--matched-issue-output")
     ap.add_argument("--submodule-url")
     ap.add_argument("--projects-html", default="projects.html")
-    ap.add_argument("--matched-issue-output")
     args = ap.parse_args()
     if not is_new_submodule(args.before_sha, args.after_sha, args.sbb_dir):
         print(f"Skipping {args.sbb_dir}: not a newly created submodule in this push.")
         return
 
-    number, fields = find_issue(args.issues, args.sbb_dir)
+    number, fields = find_issue(args.issues, args.sbb_dir, args.issue_number)
     if not fields:
         fail(
             f"No sbb-submission issue has 'Xplore Submodule Directory' = {args.sbb_dir}. "

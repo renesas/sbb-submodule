@@ -46,7 +46,7 @@ jobs:
           persist-credentials: true
           token: ${{ secrets.AUTO_MERGE_TOKEN || github.token }}
 
-      - name: Find newly added SBBs and candidate issues
+      - name: Find newly added SBBs
         id: find
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -86,11 +86,22 @@ jobs:
           echo "before=$before" >> "$GITHUB_OUTPUT"
           echo "after=$after" >> "$GITHUB_OUTPUT"
 
-          # Approved issue lookup, including closed issues; no PR association needed.
-          gh issue list --repo "$REPO" --label "$ISSUE_LABEL" --state all \
-            --limit 1000 --json number,body,labels | \
-            jq '[.[] | select(any(.labels[]; .name == "sbb-approved")) | {number,body}]' \
-            > "$RUNNER_TEMP/approved-issues.json"
+          # Associate each added gitlink with exactly one merged PR in the push range.
+          # Squash merges are supported via commits/{sha}/pulls.
+          : > "$RUNNER_TEMP/prs.ndjson"
+          while IFS= read -r sha; do
+            [[ -n "$sha" ]] || continue
+            gh api --paginate "repos/$REPO/commits/$sha/pulls?per_page=100" --jq '.[]' \
+              >> "$RUNNER_TEMP/prs.ndjson"
+          done < <(git rev-list --reverse "$before..$after")
+          jq -s 'unique_by(.number)' "$RUNNER_TEMP/prs.ndjson" > "$RUNNER_TEMP/prs.json"
+          python3 .github/scripts/select-card-issues.py \
+            --prs "$RUNNER_TEMP/prs.json" --dirs "$added" \
+            --output "$RUNNER_TEMP/linked-prs.json"
+          # Retrieve only the explicitly linked issues, not all approved submissions.
+          jq -r '.[].issue' "$RUNNER_TEMP/linked-prs.json" | sort -un | while read -r n; do
+            gh issue view "$n" --repo "$REPO" --json number,body,labels
+          done | jq -s . > "$RUNNER_TEMP/linked-issues.json"
 
       - name: Generate cards
         if: steps.find.outputs.any == 'true'
@@ -108,7 +119,8 @@ jobs:
               --before-sha "${{ steps.find.outputs.before }}" \
               --after-sha "${{ steps.find.outputs.after }}" \
               --submodule-url "$url" \
-              --issues "$RUNNER_TEMP/approved-issues.json" \
+              --issues "$RUNNER_TEMP/linked-issues.json" \
+              --issue-number "$(jq -r --arg dir "$dir" '.[] | select(.dir == $dir) | .issue' "$RUNNER_TEMP/linked-prs.json")" \
               --matched-issue-output "$RUNNER_TEMP/issue-${dir##*/}.txt" \
               --projects-html "$PROJECTS_HTML"
             echo '::endgroup::'
@@ -133,7 +145,6 @@ jobs:
           fi
           for f in "$RUNNER_TEMP"/issue-*.txt; do
             [[ -f "$f" ]] || continue
-            number="$(cat "$f")"
-            gh issue close "$number" --repo "$REPO" \
+            gh issue close "$(cat "$f")" --repo "$REPO" \
               --comment 'SBB merged and Xplore project card published.'
           done
