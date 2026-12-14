@@ -27,7 +27,44 @@ defaults:
     shell: bash
 
 jobs:
+  # Cheap API-only gate: existing gitlink updates do not modify .gitmodules.
+  # If the comparison is uncertain, continue to the existing exact gitlink check.
+  precheck:
+    runs-on: ubuntu-latest
+    outputs:
+      inspect: ${{ steps.gate.outputs.inspect }}
+    steps:
+      - name: Skip pushes without submodule registration changes
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != push || "$BEFORE" =~ ^0+$ ]]; then
+            echo 'inspect=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # GitHub compare results can be truncated at 300 files. Fail open.
+          if ! gh api "repos/$REPO/compare/$BEFORE...$AFTER" > "$RUNNER_TEMP/compare.json"; then
+            echo '::warning::Comparison unavailable; performing full new-gitlink check'
+            echo 'inspect=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if jq -e '(.files | length) >= 300 or (.files | any(.filename == ".gitmodules"))' "$RUNNER_TEMP/compare.json" >/dev/null; then
+            echo 'inspect=true' >> "$GITHUB_OUTPUT"
+            echo 'Submodule registration may have changed; checking new gitlinks.'
+          else
+            echo 'inspect=false' >> "$GITHUB_OUTPUT"
+            echo 'No .gitmodules change; existing submodule updates need no project card.'
+          fi
   add-project-card:
+    needs: precheck
+    if: needs.precheck.outputs.inspect == 'true'
+
     name: Add projects.html card
     runs-on: ubuntu-latest
     concurrency:
