@@ -39,10 +39,10 @@ fi
 check_dir src
 check_dir examples/vscode
 if find "$sbb" -type f -name index.html -print -quit | grep -q . ||
-   [[ -f "$sbb/.github/workflows/build-deploy-doc-page.yml" ]]; then
-  echo "[PASS] $name: index.html or build-deploy-doc-page.yml present"
+   [[ -f "$sbb/.github/workflows/build-deploy-github-page.yml" ]]; then
+  echo "[PASS] $name: index.html or build-deploy-github-page.yml present"
 else
-  echo "[FAIL] $name: neither index.html nor .github/workflows/build-deploy-doc-page.yml present"
+  echo "[FAIL] $name: neither index.html nor .github/workflows/build-deploy-github-page.yml present"
   fail=1
 fi
 if [[ "$fail" -ne 0 ]]; then
