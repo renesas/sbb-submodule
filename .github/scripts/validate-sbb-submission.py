@@ -12,7 +12,6 @@ from urllib.parse import urlsplit
 
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,79}\Z')
 BRANCH = re.compile(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,127}\Z')
-OWNER = __import__("os").environ.get("SBB_GITHUB_OWNER", "renesas")
 BOARDS = {'FPB-RA0L1', 'FPB-RA2E3', 'FPB-RA4E2', 'FPB-RA6E2', 'FPB-RA8E1'}
 
 
@@ -36,9 +35,9 @@ def validate(issue, remote=True):
     u = urlsplit(url)
     if (u.scheme != 'https' or u.netloc.lower() != 'github.com' or u.query or u.fragment or
             u.username or u.password or u.port):
-        raise ValueError(f'Repository must be https://github.com/{OWNER}/<name>')
+        raise ValueError('Repository must be https://github.com/renesas/<name>')
     repo_path = u.path.strip('/').removesuffix('.git')
-    if repo_path.lower() != f'{OWNER}/{name}'.lower():
+    if repo_path.lower() != f'renesas/{name}'.lower():
         raise ValueError('Repository URL must match SBB Repo Name in renesas organization')
     branch = required('Release Branch')
     if (not BRANCH.fullmatch(branch) or '..' in branch or '//' in branch or
@@ -46,9 +45,9 @@ def validate(issue, remote=True):
         raise ValueError('Invalid Release Branch')
     doc = required('GitHub.io Document URL')
     d = urlsplit(doc)
-    if (d.scheme != 'https' or d.netloc.lower() != f'{OWNER}.github.io' or
+    if (d.scheme != 'https' or d.netloc.lower() != 'renesas.github.io' or
             d.path.strip('/').lower() != name.lower() or d.query or d.fragment):
-        raise ValueError(f'Documentation URL must be https://{OWNER}.github.io/<SBB Repo Name>/')
+        raise ValueError('Documentation URL must be https://renesas.github.io/<SBB Repo Name>/')
     marketing = required('SBB Marketing Name')
     if len(marketing) > 120 or '\n' in marketing:
         raise ValueError('Marketing name must be one line, at most 120 characters')
@@ -66,13 +65,13 @@ def validate(issue, remote=True):
         raise ValueError(f'Xplore Submodule Directory must equal {path}')
     if remote:
         result = subprocess.run(['git', '-c', 'protocol.file.allow=never', 'ls-remote', '--exit-code',
-                                 '--heads', f'https://github.com/{OWNER}/{name}.git', f'refs/heads/{branch}'],
+                                 '--heads', f'https://github.com/renesas/{name}.git', f'refs/heads/{branch}'],
                                 text=True, capture_output=True, timeout=75)
         if result.returncode or not result.stdout.strip():
             raise ValueError(f'Release branch {branch} is not publicly reachable')
-    return {'name': name, 'url': f'https://github.com/{OWNER}/{name}.git',
+    return {'name': name, 'url': f'https://github.com/renesas/{name}.git',
             'branch': branch, 'directory': path, 'marketing_name': marketing,
-            'document_url': f'https://{OWNER}.github.io/{name}/',
+            'document_url': f'https://renesas.github.io/{name}/',
             'description': description, 'project_type': project_type,
             'boards': list(dict.fromkeys(b.upper() for b in selected))}
 

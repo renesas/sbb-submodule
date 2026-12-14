@@ -17,152 +17,129 @@ defaults:
     shell: bash
 
 jobs:
-  detect:
-    name: Select changed SBBs
+  check:
     runs-on: ubuntu-latest
-    outputs:
-      sbbs: ${{ steps.select.outputs.sbbs }}
     steps:
       - name: Checkout without submodules
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: false
+
       - name: Select SBBs
         id: select
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
           list="$RUNNER_TEMP/selected-sbbs.txt"
+          : > "$list"
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
-            git ls-files --stage -- software-building-blocks/ |
-              awk '$1 == "160000" {print $4}' > "$list"
+            git ls-files --stage -- software-building-blocks/ | awk '$1 == "160000" {print $4}' > "$list"
           else
             git diff --raw --no-renames "$BASE_SHA" "$HEAD_SHA" -- software-building-blocks/ |
               awk '($1 == ":000000" || $1 == ":160000") && $2 == "160000" {print $6}' > "$list"
           fi
           sort -u -o "$list" "$list"
-          if [[ "$EVENT_NAME" == pull_request && "$HEAD_REF" == automation/sbb-issue-* && ! -s "$list" ]]; then
-            echo '::error::SBB submission PR must add a gitlink'
-            exit 1
+          if [[ "$EVENT_NAME" == pull_request && "${{ github.head_ref }}" == automation/sbb-issue-* && ! -s "$list" ]]; then
+            echo '::error::Approved SBB PR must add a gitlink'; exit 1
           fi
-          # GitHub's matrix limit is 256 jobs. For larger manual audits, use batches.
-          count=$(wc -l < "$list")
-          if (( count > 256 )); then
-            echo "::error::Selected $count SBBs; matrix limit is 256. Split the audit into smaller runs."
-            exit 1
-          fi
-          echo "Selected SBBs: $count"
+          echo 'Selected SBBs:'
           cat "$list"
-          # A sentinel keeps the matrix valid for PRs changing only projects.html.
-          if [[ -s "$list" ]]; then
-            sbbs=$(jq -Rsc 'split("\n") | map(select(length > 0))' < "$list")
-          else
-            sbbs='["__none__"]'
-          fi
-          echo "sbbs=$sbbs" >> "$GITHUB_OUTPUT"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
 
-  validate-sbb:
-    name: Validate ${{ matrix.sbb }}
-    needs: detect
-    if: needs.detect.result == 'success'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      max-parallel: 5
-      matrix:
-        sbb: ${{ fromJSON(needs.detect.outputs.sbbs) }}
-    steps:
-      - name: Checkout without submodules
-        if: matrix.sbb != '__none__'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          submodules: false
-      - name: Initialize and validate SBB
-        if: matrix.sbb != '__none__'
-        id: validate
+      - name: Initialize and validate selected SBBs
         env:
-          SBB_DIR: ${{ matrix.sbb }}
+          SBB_LIST: ${{ steps.select.outputs.list }}
         run: |
           set -uo pipefail
-          name="${SBB_DIR##*/}"
-          log="$RUNNER_TEMP/sbb-validation.log"
-          result=1
-          if [[ "$SBB_DIR" != software-building-blocks/* ]]; then
-            echo "[FAIL] $name: invalid SBB path: $SBB_DIR" > "$log"
-          elif git submodule update --init --recursive -- "$SBB_DIR" > "$log" 2>&1; then
-            if bash ./.github/scripts/validate-sbb-directory.sh "$SBB_DIR" >> "$log" 2>&1; then
-              result=0
+          passed=0
+          failed=0
+          total=0
+          results="$RUNNER_TEMP/sbb-results.txt"
+          errors="$RUNNER_TEMP/sbb-errors.txt"
+          : > "$results"
+          : > "$errors"
+
+          # Validate every selected SBB, retaining diagnostic messages even on failure.
+          while IFS= read -r dir; do
+            [[ -n "$dir" ]] || continue
+            total=$((total + 1))
+            name="${dir##*/}"
+            log="$RUNNER_TEMP/sbb-validation-$total.log"
+            echo "::group::Validating $name"
+            if [[ "$dir" != software-building-blocks/* ]]; then
+              printf '[FAIL] %s: invalid SBB path: %s\n' "$name" "$dir" > "$log"
+              result=1
+            elif git submodule update --init --recursive -- "$dir" > "$log" 2>&1; then
+              if bash ./.github/scripts/validate-sbb-directory.sh "$dir" >> "$log" 2>&1; then
+                result=0
+              else
+                result=1
+              fi
+            else
+              printf '[FAIL] %s: submodule initialization failed\n' "$name" >> "$log"
+              result=1
             fi
-          else
-            echo "[FAIL] $name: submodule initialization failed" >> "$log"
+            cat "$log"
+            if [[ "$result" -eq 0 ]]; then
+              echo "PASS: $name"
+              printf 'PASS|%s\n' "$name" >> "$results"
+              passed=$((passed + 1))
+            else
+              echo "FAIL: $name"
+              printf 'FAIL|%s\n' "$name" >> "$results"
+              failed=$((failed + 1))
+              # Include each failed check, not just the overall failure marker.
+              awk -v name="$name" '/^\[FAIL\]/ && $0 !~ /SBB validation failed$/ {sub(/^\[FAIL\] /, ""); print}' "$log" >> "$errors"
+            fi
+            echo '::endgroup::'
+          done < "$SBB_LIST"
+
+          echo '================================'
+          echo 'SBB Validation Summary'
+          echo '================================'
+          cat "$results"
+          echo "Total SBBs: $total"
+          echo "Passed: $passed"
+          echo "Failed: $failed"
+          if [[ -s "$errors" ]]; then
+            echo 'Validation Error Details:'
+            cat "$errors"
           fi
-          cat "$log"
-          if (( result == 0 )); then
-            echo "PASS: $name"
-            printf 'PASS|%s\n' "$name" > "$RUNNER_TEMP/result.txt"
-          else
-            echo "FAIL: $name"
-            printf 'FAIL|%s\n' "$name" > "$RUNNER_TEMP/result.txt"
-          fi
+
+          # GitHub Actions renders this Markdown in the run's Summary tab.
           {
-            echo "## SBB validation: $name"
-            echo "- Result: $([[ $result == 0 ]] && echo PASS || echo FAIL)"
-            if (( result != 0 )); then
+            echo '## SBB Validation Summary'
+            echo "- Total SBBs: $total"
+            echo "- Passed: $passed"
+            echo "- Failed: $failed"
+            echo ''
+            echo '| Result | SBB |'
+            echo '| --- | --- |'
+            while IFS='|' read -r result name; do
+              [[ -n "$result" ]] || continue
+              name="${name//|/\|}"
+              echo "| $result | $name |"
+            done < "$results"
+            echo ''
+            echo '## Validation Error Details'
+            if [[ "$failed" -gt 0 ]]; then
               echo '```text'
-              cat "$log"
+              if [[ -s "$errors" ]]; then
+                cat "$errors"
+              else
+                echo 'Validation failed; inspect the job log for details.'
+              fi
               echo '```'
+            else
+              echo 'No validation errors.'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-          exit "$result"
-      - name: Upload per-SBB result
-        if: always() && matrix.sbb != '__none__'
-        uses: actions/upload-artifact@v4
-        with:
-          name: sbb-result-${{ strategy.job-index }}
-          path: ${{ runner.temp }}/result.txt
-          if-no-files-found: warn
-
-  # Stable required check name for branch protection. Do not require matrix jobs
-  # individually because their names change with each PR.
-  check:
-    name: check
-    if: always()
-    needs: [detect, validate-sbb]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download per-SBB results
-        if: needs.detect.result == 'success'
-        uses: actions/download-artifact@v4
-        with:
-          pattern: sbb-result-*
-          path: ${{ runner.temp }}/sbb-results
-          merge-multiple: false
-        continue-on-error: true
-      - name: Publish consolidated validation summary
-        env:
-          DETECT_RESULT: ${{ needs.detect.result }}
-          VALIDATE_RESULT: ${{ needs.validate-sbb.result }}
-        run: |
-          set -euo pipefail
-          echo '## SBB Validation Summary' >> "$GITHUB_STEP_SUMMARY"
-          echo '| Result | SBB |' >> "$GITHUB_STEP_SUMMARY"
-          echo '|---|---|' >> "$GITHUB_STEP_SUMMARY"
-          passed=0; failed=0
-          shopt -s nullglob
-          for file in "$RUNNER_TEMP"/sbb-results/*/result.txt; do
-            IFS='|' read -r result name < "$file"
-            echo "| $result | $name |" >> "$GITHUB_STEP_SUMMARY"
-            if [[ "$result" == PASS ]]; then ((passed+=1)); else ((failed+=1)); fi
-          done
-          echo "Passed: $passed; Failed: $failed" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$DETECT_RESULT" != success || "$VALIDATE_RESULT" != success || $failed -gt 0 ]]; then
-            echo "::error::SBB validation incomplete or failed (detect=$DETECT_RESULT, matrix=$VALIDATE_RESULT)"
+          if [[ "$failed" -gt 0 ]]; then
+            echo "::error::$failed SBB validation(s) failed."
             exit 1
           fi
           echo 'All selected SBBs passed validation.'

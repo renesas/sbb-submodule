@@ -9,8 +9,6 @@ on:
         description: 'Previously approved submission issue number'
         required: true
         type: number
-env:
-  SBB_GITHUB_OWNER: ${{ vars.SBB_GITHUB_OWNER || 'renesas' }}
 permissions:
   contents: read
   issues: read

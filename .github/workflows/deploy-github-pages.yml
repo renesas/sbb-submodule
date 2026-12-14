@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f index.html || { echo '::error::index.html not found'; exit 1; }
-          test -f projects.html || { echo '::error::projects.html not found'; exit 1; }
+          test -f projects.html || { echo '::error::index.html not found'; exit 1; }
           test -d media || { echo '::error::media directory not found'; exit 1; }
           mkdir -p _site
           cp index.html projects.html _site/

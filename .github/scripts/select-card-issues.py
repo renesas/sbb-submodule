@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Resolve newly added submodules to the issue explicitly linked by a merged PR."""
 import argparse
-import os
 import json
 import re
 import sys
@@ -16,7 +15,7 @@ def select(prs, directories):
     for directory in directories:
         matches = []
         for pr in prs:
-            if not pr.get('merged_at') or (pr.get('base') or {}).get('ref') != os.environ.get('BASE_BRANCH', 'main'):
+            if not pr.get('merged_at') or (pr.get('base') or {}).get('ref') != 'main':
                 continue
             body = pr.get('body') or ''
             targets = TARGET.findall(body)

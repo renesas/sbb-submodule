@@ -23,7 +23,6 @@ Everything that originates from an issue is treated as untrusted:
 values are validated against strict patterns and HTML-escaped before being written.
 """
 import argparse
-import os
 import html
 import json
 import re
@@ -41,7 +40,7 @@ GITHUB_REPO_RE = re.compile(
 PAGES_URL_RE = re.compile(
     r"^https://(?P<owner>[A-Za-z0-9-]+)\.github\.io/(?P<repo>[A-Za-z0-9._-]+)/?$"
 )
-ALLOWED_OWNER = os.environ.get("SBB_GITHUB_OWNER", "renesas")  # SBB repos and their GitHub Pages must live in this org
+ALLOWED_OWNER = "renesas"  # SBB repos and their GitHub Pages must live in this org
 MAX_NAME_LEN = 120
 BOARD_RE = re.compile(r"^FPB-(RA[0-9A-Z]{3,5})$")
 GRID_OPEN_RE = re.compile(r'<div\b[^>]*\bid="project-grid"[^>]*>')

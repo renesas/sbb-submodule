@@ -6,7 +6,6 @@ https://renesas.github.io/smooth-lighting/ . No issue lookup is performed.
 Default is preview; --apply writes projects.html.
 """
 import argparse
-import os
 import html
 import re
 import sys
@@ -27,7 +26,7 @@ def main():
         ap.error('Use only the short submodule name, e.g. smooth-lighting')
     # Match the exact final URL path component, not the display title.
     # This supports cards whose marketing name differs from the submodule name.
-    url = f'https://{os.environ.get("SBB_GITHUB_OWNER", "renesas")}.github.io/{name}'.lower()
+    url = f'https://renesas.github.io/{name}'.lower()
 
     page = args.projects_html.read_text(encoding='utf-8')
     matches = []
