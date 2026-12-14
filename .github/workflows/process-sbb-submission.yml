@@ -39,7 +39,7 @@ jobs:
             "$RUNNER_TEMP/issue.json" >/dev/null
 
       - name: Checkout main with PAT
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
