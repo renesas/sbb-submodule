@@ -24,7 +24,20 @@ def main():
     a=argparse.ArgumentParser();a.add_argument('--sbb',required=True);a.add_argument('--before',required=True);a.add_argument('--after',required=True);a.add_argument('--output',required=True);args=a.parse_args()
     path=args.sbb
     old=pointer(args.before,path);new=pointer(args.after,path)
-    if not new: raise RuntimeError(f'Not a submodule gitlink: {path}')
+    print(f'[COMPARE] {path} before={args.before} old_gitlink={old or "missing"} after={args.after} new_gitlink={new or "missing"}')
+    if not new:
+        entry = git('ls-tree', args.after, '--', path)
+        old_entry = git('ls-tree', args.before, '--', path)
+        pathlib.Path(args.output).write_text('[]')
+        if not entry:
+            if old:
+                print(f'[SKIP] {path}: removed submodule in after commit {args.after}; no R365 upload')
+            elif not old_entry:
+                print(f'[SKIP] {path}: no gitlink in either commit; no R365 upload')
+            else:
+                raise RuntimeError(f'[FAIL] {path}: before entry is not a valid gitlink: {old_entry}')
+            return
+        raise RuntimeError(f'[FAIL] {path}: expected mode 160000 commit in after {args.after}, found: {entry}')
     if old==new:
         print(f'[SKIP] {path}: unchanged gitlink');pathlib.Path(args.output).write_text('');return
     # Clone only the selected public submodule to inspect metadata and changed projects.
