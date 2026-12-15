@@ -1,4 +1,4 @@
-name: "🔎 Discover SBB Candidate SHAs"
+name: "🔎 Scan for Available SBB Updates"
 on:
   schedule:
     - cron: '3 17 * * *'
