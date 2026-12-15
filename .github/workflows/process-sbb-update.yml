@@ -28,46 +28,49 @@ jobs:
       REPO: ${{ github.repository }}
       ISSUE: ${{ github.event.issue.number || inputs.issue_number }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
           submodules: false
           token: ${{ secrets.AUTO_MERGE_TOKEN }}
-      - name: Verify request and exact commit
+      - name: Validate exact contributor-selected SHA
         run: |
           set -euo pipefail
-          test -n "$GH_TOKEN"
+          test -n "$GH_TOKEN" || { echo '::error::AUTO_MERGE_TOKEN is required for PR creation'; exit 1; }
           gh api "repos/$REPO/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
-          jq -e '.state == "open" and (has("pull_request") | not) and
-            (([.labels[].name] | index("sbb-update") != null) or
-             (.title | startswith("[SBB Update]:")))' "$RUNNER_TEMP/issue.json"
+          jq -e '.state == "open" and (has("pull_request") | not) and (([.labels[].name] | index("sbb-update") != null) or (.title | startswith("[SBB Update]:")))' "$RUNNER_TEMP/issue.json"
           python3 .github/scripts/sbb-update-request.py --issue "$RUNNER_TEMP/issue.json" --output "$RUNNER_TEMP/update.json"
-      - name: Create exact-SHA PR without auto-merge
+      - name: Open PR for exact SHA (never auto-merge)
         run: |
           set -euo pipefail
           path="$(jq -r .path "$RUNNER_TEMP/update.json")"
           sha="$(jq -r .sha "$RUNNER_TEMP/update.json")"
           old="$(jq -r .old "$RUNNER_TEMP/update.json")"
+          direction="$(jq -r .direction "$RUNNER_TEMP/update.json")"
           branch="automation/sbb-update-issue-$ISSUE"
           if gh pr list -R "$REPO" --state open --head "$branch" --json number --jq '.[0].number // empty' | grep -q .; then
-            echo '::notice::An update PR already exists for this issue; review it instead of overwriting.'
+            echo '::notice::PR already open; do not silently retarget it.'
             exit 0
           fi
           if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-            echo '::error::Automation branch already exists; inspect it before retrying.'; exit 1
+            echo '::error::Automation branch exists; inspect prior PR before retry.'; exit 1
           fi
           git switch -c "$branch"
           git update-index --add --cacheinfo "160000,$sha,$path"
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update $path to requested SHA (issue #$ISSUE)"
           git push -u origin "$branch"
           {
-            echo 'Contributor-requested SBB update.'
+            echo 'Contributor-selected SBB update. Maintainer review and manual merge required.'
             echo
-            printf -- '- Target: `%s`\n- Xplore SHA: `%s`\n- Requested SHA: `%s`\n' "$path" "$old" "$sha"
+            printf -- '- Target: `%s`\n- Current SHA: `%s`\n- Requested SHA: `%s`\n- Direction: **%s**\n' "$path" "$old" "$sha" "$direction"
+            if [[ "$direction" == rollback ]]; then
+              echo
+              echo '**ROLLBACK WARNING:** Review removed features and R365 impact before merging.'
+            fi
             echo
-            echo 'Maintainer must review validation, verify requested SHA still matches the issue, and merge manually. No auto-merge.'
+            echo 'Ensure this PR is up to date with main before merging. Validate the exact requested SHA.'
             echo
             echo "Closes #$ISSUE"
           } > "$RUNNER_TEMP/body.md"
-          gh pr create -R "$REPO" --base main --head "$branch" --title "Update ${path##*/} to ${sha:0:12} (request #$ISSUE)" --body-file "$RUNNER_TEMP/body.md"
+          gh pr create -R "$REPO" --base main --head "$branch" --title "Update ${path##*/} to ${sha:0:12} (issue #$ISSUE)" --body-file "$RUNNER_TEMP/body.md"

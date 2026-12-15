@@ -1,39 +1,39 @@
-name: "🔎 Scan for Available SBB Updates"
+name: "🔍 Scan for Available SBB Updates"
 on:
   schedule:
     - cron: '3 17 * * *'
-      timezone: 'America/Los_Angeles'
   workflow_dispatch:
     inputs:
       sbb:
-        description: Optional SBB name (blank scans all)
+        description: Optional SBB name; leave empty for all
         required: false
         type: string
 permissions:
   contents: read
   issues: write
+  pull-requests: read
 concurrency:
-  group: sbb-candidate-scan-${{ github.repository }}
+  group: sbb-candidate-dashboard-${{ github.repository }}
   cancel-in-progress: false
 jobs:
-  scan:
+  discover:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
           submodules: false
-          persist-credentials: false
-      - name: Resolve branch tips with GraphQL
+      - name: Read update request and PR status
         env:
           GH_TOKEN: ${{ github.token }}
-          GRAPHQL_REPORT: ${{ runner.temp }}/graphql.json
-        run: python3 .github/scripts/scan-sbb-graphql.py
-      - name: Build candidate inventory without PRs
+          REQUESTS_JSON: ${{ runner.temp }}/requests.json
+        run: python3 .github/scripts/sbb-request-status.py
+      - name: Build candidate SHA inventory
         env:
-          GRAPHQL_REPORT: ${{ runner.temp }}/graphql.json
+          GITHUB_REPOSITORY: ${{ github.repository }}
           CANDIDATE_DIR: ${{ runner.temp }}/sbb-candidates
+          REQUESTS_JSON: ${{ runner.temp }}/requests.json
           SBB_FILTER: ${{ inputs.sbb || '' }}
         run: |
           python3 .github/scripts/build-sbb-candidates.py
@@ -44,7 +44,7 @@ jobs:
           name: sbb-candidate-shas
           path: ${{ runner.temp }}/sbb-candidates/
           retention-days: 30
-      - name: Update maintainer dashboard issue
+      - name: Publish dashboard issue
         if: inputs.sbb == ''
         env:
           GH_TOKEN: ${{ github.token }}
