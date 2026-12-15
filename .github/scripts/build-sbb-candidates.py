@@ -13,7 +13,7 @@ def issue_link(repo,name,url,branch,sha,subject):
  query=urllib.parse.urlencode({'title':f'[SBB Update]: {name}','body':body})
  return f'https://github.com/{repo}/issues/new?{query}'
 def main():
- repo=os.environ.get('GITHUB_REPOSITORY','renesas/sbb-submodule');out=Path(os.environ['CANDIDATE_DIR']);out.mkdir(parents=True,exist_ok=True)
+ repo=os.environ['GITHUB_REPOSITORY'];out=Path(os.environ['CANDIDATE_DIR']);out.mkdir(parents=True,exist_ok=True)
  cfg=git('config','-f','.gitmodules','--get-regexp',r'^submodule\..*\.path$')
  rows=[];errors=[];unchanged=0
  for line in cfg.splitlines():
@@ -44,14 +44,23 @@ def main():
   except (RuntimeError,ValueError,subprocess.TimeoutExpired) as e:errors.append(f'{path}: {e}')
  # Display status from open issues/PRs using optional JSON exported by workflow.
  requests=json.loads(Path(os.environ['REQUESTS_JSON']).read_text()) if os.environ.get('REQUESTS_JSON') and Path(os.environ['REQUESTS_JSON']).exists() else []
+ # A merged request is historical: do not show it again after a later rollback.
+ merged={(r.get('name'),r.get('sha','').lower()) for r in requests if r.get('status')=='Merged'}
+ visible=[];removed=0
  for row in rows:
-  matching=[r for r in requests if r.get('sha','').lower()==row['candidate_sha'] and r.get('name')==row['sbb']]
+  key=(row['sbb'],row['candidate_sha'].lower())
+  if key in merged:
+   removed+=1
+   continue
+  matching=[r for r in requests if r.get('sha','').lower()==key[1] and r.get('name')==key[0]]
   if matching:
    r=matching[-1];row['status']=r['status'];row['request_url']=r['url']
+  visible.append(row)
+ rows=visible
  (out/'candidates.json').write_text(json.dumps({'candidates':rows,'errors':errors,'unchanged':unchanged},indent=2)+'\n')
  with (out/'candidates.csv').open('w',newline='') as f:
   w=csv.DictWriter(f,fieldnames=['sbb','path','repository_url','branch','pinned_sha','candidate_sha','date','subject','status','request_url']);w.writeheader();w.writerows(rows)
- lines=['# SBB Candidate Updates Dashboard','','Discovery does not approve releases. Contributors select the exact SHA; maintainers manually merge validated PRs.','',f'Candidates: {len(rows)} | Unchanged SBBs: {unchanged} | Scan warnings: {len(errors)}','','| SBB | Xplore SHA | Candidate SHA | Commit | Status | Request |','|---|---|---|---|---|---|']
+ lines=['# SBB Candidate Updates Dashboard','','Discovery does not approve releases. Contributors select the exact SHA; maintainers manually merge validated PRs.','',f'Candidates: {len(rows)} | Previously merged excluded: {removed} | Unchanged SBBs: {unchanged} | Scan warnings: {len(errors)}','','| SBB | Xplore SHA | Candidate SHA | Commit | Status | Request |','|---|---|---|---|---|---|']
  for row in rows[:150]:
   subject=row['subject'].replace('|','/').replace('\n',' ')[:70]
   commiturl=f"{row['repository_url']}/commit/{row['candidate_sha']}"
@@ -59,5 +68,5 @@ def main():
  if len(rows)>150:lines.append(f'\nShowing first 150 of {len(rows)}. Download full CSV from the Actions artifact.')
  if errors:lines+=['','## Warnings']+[f'- {e}' for e in errors[:50]]
  (out/'dashboard.md').write_text('\n'.join(lines)+'\n')
- print(f'[PASS] {len(rows)} candidates, {len(errors)} warnings')
+ print(f'[PASS] {len(rows)} candidates, {removed} merged excluded, {len(errors)} warnings')
 if __name__=='__main__':main()

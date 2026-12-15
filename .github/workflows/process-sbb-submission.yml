@@ -20,7 +20,9 @@ jobs:
   create-submodule-pr:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (contains(github.event.issue.labels.*.name, 'sbb-submission') && github.event.issue.state == 'open')
+      (github.event.issue.state == 'open' &&
+       (contains(github.event.issue.labels.*.name, 'sbb-submission') ||
+        startsWith(github.event.issue.title, '[SBB Submission]:')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -35,7 +37,8 @@ jobs:
           [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
           gh api "repos/$REPO/issues/$ISSUE_NUMBER" > "$RUNNER_TEMP/issue.json"
           jq -e '.state == "open" and (has("pull_request") | not) and
-            ([.labels[].name] | index("sbb-submission") != null)' \
+            (([.labels[].name] | index("sbb-submission") != null) or
+             (.title | startswith("[SBB Submission]:")))' \
             "$RUNNER_TEMP/issue.json" >/dev/null
 
       - name: Checkout main with PAT

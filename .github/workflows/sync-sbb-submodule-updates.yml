@@ -1,5 +1,9 @@
 name: "🔍 Scan for Available SBB Updates"
 on:
+  push:
+    branches: [main]
+    paths:
+      - "software-building-blocks/**"
   schedule:
     - cron: '3 17 * * *'
   workflow_dispatch:
