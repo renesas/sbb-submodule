@@ -21,11 +21,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
+    name: Build and Upload Website
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -36,15 +34,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f index.html || { echo '::error::index.html not found'; exit 1; }
-          test -f projects.html || { echo '::error::index.html not found'; exit 1; }
-          test -d media || { echo '::error::media directory not found'; exit 1; }
+
+          test -f index.html || {
+            echo '::error::index.html not found'
+            exit 1
+          }
+
+          test -f projects.html || {
+            echo '::error::projects.html not found'
+            exit 1
+          }
+
+          test -d media || {
+            echo '::error::media directory not found'
+            exit 1
+          }
+
           mkdir -p _site
           cp index.html projects.html _site/
           cp -R media _site/
+
           echo 'Pages artifact contents:'
           find _site -type f -print
-          
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6
 
@@ -53,6 +65,14 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    name: Deploy GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
