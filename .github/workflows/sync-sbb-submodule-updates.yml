@@ -1,4 +1,4 @@
-name: "🔍 Scan for Available SBB Updates"
+name: "🔄 Scan for Available SBB Updates"
 on:
   push:
     branches: [main]
