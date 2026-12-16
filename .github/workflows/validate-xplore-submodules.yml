@@ -12,26 +12,27 @@ on:
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  check:
+  select:
     runs-on: ubuntu-latest
+    outputs:
+      paths: ${{ steps.select.outputs.paths }}
+      count: ${{ steps.select.outputs.count }}
     steps:
-      - name: Checkout without submodules
-        uses: actions/checkout@v7
+      - name: Checkout Xplore
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
           submodules: false
-
-      - name: Select SBBs
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      - name: Select SBBs and check requested updates
         id: select
+        shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
           list="$RUNNER_TEMP/selected-sbbs.txt"
@@ -43,118 +44,39 @@ jobs:
               awk '($1 == ":000000" || $1 == ":160000") && $2 == "160000" {print $6}' > "$list"
           fi
           sort -u -o "$list" "$list"
-          if [[ "$EVENT_NAME" == pull_request && "${{ github.head_ref }}" == automation/sbb-issue-* && ! -s "$list" ]]; then
-            echo '::error::Approved SBB PR must add a gitlink'; exit 1
-          fi
-          echo 'Selected SBBs:'
-          cat "$list"
-          echo "list=$list" >> "$GITHUB_OUTPUT"
-
-      - name: Guard requested updates against stale base
-        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'automation/sbb-update-issue-')
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          while IFS= read -r path; do
-            [[ -n "$path" ]] || continue
-            old="$(git rev-parse "$BASE_SHA:$path")"
-            proposed="$(git rev-parse "$HEAD_SHA:$path")"
-            [[ "$old" != "$proposed" ]] || { echo "::error::$path has no change"; exit 1; }
-            echo "[CHECK] $path $old -> $proposed"
-          done < "${{ steps.select.outputs.list }}"
-          echo '::notice::Require branch to be up to date before merging; this check alone does not protect against a later main update.'
-      - name: Initialize and validate selected SBBs
-        env:
-          SBB_LIST: ${{ steps.select.outputs.list }}
-        run: |
-          set -uo pipefail
-          passed=0
-          failed=0
-          total=0
-          results="$RUNNER_TEMP/sbb-results.txt"
-          errors="$RUNNER_TEMP/sbb-errors.txt"
-          : > "$results"
-          : > "$errors"
-
-          # Validate every selected SBB, retaining diagnostic messages even on failure.
-          while IFS= read -r dir; do
-            [[ -n "$dir" ]] || continue
-            total=$((total + 1))
-            name="${dir##*/}"
-            log="$RUNNER_TEMP/sbb-validation-$total.log"
-            echo "::group::Validating $name"
-            if [[ "$dir" != software-building-blocks/* ]]; then
-              printf '[FAIL] %s: invalid SBB path: %s\n' "$name" "$dir" > "$log"
-              result=1
-            elif git submodule update --init --recursive -- "$dir" > "$log" 2>&1; then
-              if bash ./.github/scripts/validate-sbb-directory.sh "$dir" >> "$log" 2>&1; then
-                result=0
-              else
-                result=1
-              fi
-            else
-              printf '[FAIL] %s: submodule initialization failed\n' "$name" >> "$log"
-              result=1
-            fi
-            cat "$log"
-            if [[ "$result" -eq 0 ]]; then
-              echo "PASS: $name"
-              printf 'PASS|%s\n' "$name" >> "$results"
-              passed=$((passed + 1))
-            else
-              echo "FAIL: $name"
-              printf 'FAIL|%s\n' "$name" >> "$results"
-              failed=$((failed + 1))
-              # Include each failed check, not just the overall failure marker.
-              awk -v name="$name" '/^\[FAIL\]/ && $0 !~ /SBB validation failed$/ {sub(/^\[FAIL\] /, ""); print}' "$log" >> "$errors"
-            fi
-            echo '::endgroup::'
-          done < "$SBB_LIST"
-
-          echo '================================'
-          echo 'SBB Validation Summary'
-          echo '================================'
-          cat "$results"
-          echo "Total SBBs: $total"
-          echo "Passed: $passed"
-          echo "Failed: $failed"
-          if [[ -s "$errors" ]]; then
-            echo 'Validation Error Details:'
-            cat "$errors"
-          fi
-
-          # GitHub Actions renders this Markdown in the run's Summary tab.
-          {
-            echo '## SBB Validation Summary'
-            echo "- Total SBBs: $total"
-            echo "- Passed: $passed"
-            echo "- Failed: $failed"
-            echo ''
-            echo '| Result | SBB |'
-            echo '| --- | --- |'
-            while IFS='|' read -r result name; do
-              [[ -n "$result" ]] || continue
-              name="${name//|/\|}"
-              echo "| $result | $name |"
-            done < "$results"
-            echo ''
-            echo '## Validation Error Details'
-            if [[ "$failed" -gt 0 ]]; then
-              echo '```text'
-              if [[ -s "$errors" ]]; then
-                cat "$errors"
-              else
-                echo 'Validation failed; inspect the job log for details.'
-              fi
-              echo '```'
-            else
-              echo 'No validation errors.'
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$failed" -gt 0 ]]; then
-            echo "::error::$failed SBB validation(s) failed."
+          if [[ "$EVENT_NAME" == pull_request && "$HEAD_REF" == automation/sbb-issue-* && ! -s "$list" ]]; then
+            echo '::error::Approved SBB PR must add a gitlink'
             exit 1
           fi
-          echo 'All selected SBBs passed validation.'
+          if [[ "$EVENT_NAME" == pull_request && "$HEAD_REF" == automation/sbb-update-issue-* ]]; then
+            while IFS= read -r path; do
+              [[ -n "$path" ]] || continue
+              old="$(git rev-parse "$BASE_SHA:$path")"
+              proposed="$(git rev-parse "$HEAD_SHA:$path")"
+              [[ "$old" != "$proposed" ]] || { echo "::error::$path has no change"; exit 1; }
+              echo "[CHECK] $path $old -> $proposed"
+            done < "$list"
+            echo '::notice::Require branch to be up to date before merging; this check alone does not protect against a later main update.'
+          fi
+          python3 - "$list" "$GITHUB_OUTPUT" <<'PY'
+          import json, pathlib, sys
+          paths = pathlib.Path(sys.argv[1]).read_text().splitlines()
+          with open(sys.argv[2], 'a') as out:
+              print('paths=' + json.dumps(paths), file=out)
+              print('count=' + str(len(paths)), file=out)
+          PY
+          echo 'Selected SBBs:'
+          cat "$list"
+
+  validate:
+    needs: select
+    if: needs.select.outputs.count != '0'
+    strategy:
+      fail-fast: false
+      matrix:
+        path: ${{ fromJSON(needs.select.outputs.paths) }}
+    # Reusable workflow checks out the calling repository itself.
+    uses: renesas/xplore-sbb-workflow/.github/workflows/validate-sbb.yml@main
+    with:
+      source_ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      validation_path: ${{ matrix.path }}
