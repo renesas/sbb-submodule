@@ -5,7 +5,7 @@
   "status": "passed",
   "repository": "renesas/sbb-submodule",
   "xplore_sha": "28ab1b87a169116791429d8aebda292d92d5bd6c",
-  "commit_sha": null,
+  "commit_sha": "7e791db1e8392509ebdfc17d3dc45b2481e1d518",
   "issue_number": null,
   "pr_number": 148,
   "timestamp": "2026-12-17T02:14:21.082406+00:00",
@@ -15,5 +15,10 @@
   "job_results": {
     "select": "success",
     "validate": "success"
-  }
+  },
+  "linked_issue_number": 147,
+  "sbb_path": "software-building-blocks/i2c-control-interrupt-driven",
+  "source_repository": "renesas/i2c-control-interrupt-driven",
+  "sbb": "i2c-control-interrupt-driven",
+  "correlation_id": "renesas/sbb-submodule:sbb:i2c-control-interrupt-driven:sha:7e791db1e8392509ebdfc17d3dc45b2481e1d518"
 }

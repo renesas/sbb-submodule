@@ -6,5 +6,7 @@
   "commit_sha": "ae4cf91713fea1000745f8c4d651888938d580b0",
   "timestamp": "2026-12-17T02:14:11.972746+00:00",
   "workflow_run_id": 49957499242,
-  "repository": "renesas/sbb-submodule"
+  "repository": "renesas/sbb-submodule",
+  "sbb": "i2c-control-interrupt-driven",
+  "correlation_id": "renesas/sbb-submodule:sbb:i2c-control-interrupt-driven:sha:ae4cf91713fea1000745f8c4d651888938d580b0"
 }

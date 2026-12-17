@@ -14,5 +14,6 @@
   "workflow_url": "https://github.com/renesas/sbb-submodule/actions/runs/49957668430",
   "job_results": {
     "add-project-card": "success"
-  }
+  },
+  "correlation_id": "renesas/sbb-submodule:run:49957668430"
 }
