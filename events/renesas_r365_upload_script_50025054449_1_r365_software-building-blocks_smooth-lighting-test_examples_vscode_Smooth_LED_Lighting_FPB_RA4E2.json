@@ -1,0 +1,23 @@
+{
+  "schema_version": 3,
+  "event_id": "renesas/r365_upload_script:50025054449:1:r365:software-building-blocks/smooth-lighting-test/examples/vscode/Smooth_LED_Lighting_FPB_RA4E2",
+  "stage": "r365_project_upload",
+  "status": "passed",
+  "status_scope": "project_upload_step",
+  "repository": "renesas/sbb-submodule",
+  "source_repository": "renesas/sbb-submodule",
+  "uploader_repository": "renesas/r365_upload_script",
+  "sbb": "smooth-lighting-test",
+  "sbb_path": "software-building-blocks/smooth-lighting-test",
+  "commit_sha": "1c806015a01eea3e1e4cd93c52f8126c0d1f0973",
+  "xplore_sha": "ebaaef9f71684bb31e60edc8fc72f100ec5c2f10",
+  "project_directory": "software-building-blocks/smooth-lighting-test/examples/vscode/Smooth_LED_Lighting_FPB_RA4E2",
+  "environment": "Dev",
+  "dry_run": false,
+  "detail": "R365 publishing",
+  "timestamp": "2026-12-17T09:54:04.685406+00:00",
+  "workflow_run_id": 50025054449,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/r365_upload_script/actions/runs/50025054449",
+  "correlation_id": "renesas/sbb-submodule:sbb:smooth-lighting-test:sha:1c806015a01eea3e1e4cd93c52f8126c0d1f0973"
+}
