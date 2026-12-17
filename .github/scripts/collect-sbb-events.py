@@ -10,9 +10,24 @@ a=p.parse_args()
 root=pathlib.Path(a.output);root.mkdir(parents=True,exist_ok=True)
 cutoff=datetime.now(timezone.utc)-timedelta(days=a.days)
 counts={'artifacts_seen':0,'eligible':0,'downloaded':0,'new_events':0,'errors':0}
-def api(url,token):
- req=urllib.request.Request(url,headers={'Authorization':f'Bearer {token}','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'xplore-workflow-reporting'})
- with urllib.request.urlopen(req,timeout=60) as response:return response.read()
+def api(url,token,artifact=False):
+ headers={'Authorization':f'Bearer {token}','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'xplore-workflow-reporting'}
+ req=urllib.request.Request(url,headers=headers)
+ if not artifact:
+  with urllib.request.urlopen(req,timeout=60) as response:return response.read()
+ # GitHub's archive endpoint returns a signed, short-lived redirect URL.
+ # Do not forward GitHub Authorization to the redirected object-storage host.
+ class NoRedirect(urllib.request.HTTPRedirectHandler):
+  def redirect_request(self,request,fp,code,msg,headers,newurl):return None
+ opener=urllib.request.build_opener(NoRedirect)
+ try:
+  with opener.open(req,timeout=60) as response:return response.read()
+ except urllib.error.HTTPError as exc:
+  if exc.code not in (301,302,303,307,308):raise
+  location=exc.headers.get('Location')
+  if not location or not location.startswith('https://'):raise ValueError('Invalid artifact redirect URL')
+  redirected=urllib.request.Request(location,headers={'User-Agent':'xplore-workflow-reporting'})
+  with urllib.request.urlopen(redirected,timeout=60) as response:return response.read()
 for repo in a.repository:
  token=os.getenv('PRIVATE_GH_TOKEN') if repo.endswith('/r365_upload_script') else os.getenv('GH_TOKEN')
  if not token:
@@ -34,7 +49,7 @@ for repo in a.repository:
    if created<cutoff:continue
    counts['eligible']+=1
    try:
-    data=api(item['archive_download_url'],token)
+    data=api(item['archive_download_url'],token,artifact=True)
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
      for entry in archive.namelist():
       if not entry.endswith('.json'):continue
