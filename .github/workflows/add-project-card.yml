@@ -158,27 +158,26 @@ jobs:
       contents: read
     steps:
       - name: Write structured event
-        shell: bash
         env:
-          add-project-card_JSON: ${{ toJSON(needs) }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
           EVENT_JSON: ${{ toJSON(github.event) }}
-          WORKFLOW_'add-project-card': 'add-project-card'
+          WORKFLOW_NAME: 'add-project-card'
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
           REPOSITORY: ${{ github.repository }}
           HEAD_SHA: ${{ github.sha }}
-          EVENT_'add-project-card': ${{ github.event_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
         run: |
           python3 - <<'PYREPORT'
           import json,os,datetime,pathlib
-          needs=json.loads(os.environ['add-project-card_JSON'])
+          needs=json.loads(os.environ['NEEDS_JSON'])
           event=json.loads(os.environ['EVENT_JSON'])
           results=[v.get('result','unknown') for v in needs.values()]
           status='failed' if any(r in ('failure','cancelled','timed_out') for r in results) else ('passed' if any(r=='success' for r in results) else 'skipped')
           issue=event.get('issue') or {}
           pr=event.get('pull_request') or {}
-          obj={'schema_version':1,'event_id':f"{os.environ['REPOSITORY']}:{os.environ['RUN_ID']}:{os.environ['RUN_ATTEMPT']}:summary",'stage':os.environ['WORKFLOW_'add-project-card''],'status':status,'repository':os.environ['REPOSITORY'],'xplore_sha':os.environ['HEAD_SHA'],'commit_sha':None,'issue_number':issue.get('number'),'pr_number':pr.get('number'),'timestamp':datetime.datetime.now(datetime.timezone.utc).isoformat(),'workflow_run_id':int(os.environ['RUN_ID']),'workflow_run_attempt':int(os.environ['RUN_ATTEMPT']),'workflow_url':os.environ['RUN_URL'],'job_results':{k:v.get('result') for k,v in needs.items()}}
+          obj={'schema_version':1,'event_id':f"{os.environ['REPOSITORY']}:{os.environ['RUN_ID']}:{os.environ['RUN_ATTEMPT']}:summary",'stage':os.environ['WORKFLOW_NAME'],'status':status,'repository':os.environ['REPOSITORY'],'xplore_sha':os.environ['HEAD_SHA'],'commit_sha':None,'issue_number':issue.get('number'),'pr_number':pr.get('number'),'timestamp':datetime.datetime.now(datetime.timezone.utc).isoformat(),'workflow_run_id':int(os.environ['RUN_ID']),'workflow_run_attempt':int(os.environ['RUN_ATTEMPT']),'workflow_url':os.environ['RUN_URL'],'job_results':{k:v.get('result') for k,v in needs.items()}}
           pathlib.Path('lifecycle-event.json').write_text(json.dumps(obj,indent=2))
           PYREPORT
       - uses: actions/upload-artifact@v4
