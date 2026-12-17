@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "renesas/sbb-submodule:49957469475:1:summary",
+  "stage": "process-sbb-update",
+  "status": "passed",
+  "repository": "renesas/sbb-submodule",
+  "xplore_sha": "f57166eca011ecbaa1d8338a4c62b800d309032e",
+  "commit_sha": null,
+  "issue_number": 147,
+  "pr_number": null,
+  "timestamp": "2026-12-17T02:14:02.937437+00:00",
+  "workflow_run_id": 49957469475,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/sbb-submodule/actions/runs/49957469475",
+  "job_results": {
+    "create-update-pr": "success"
+  }
+}
