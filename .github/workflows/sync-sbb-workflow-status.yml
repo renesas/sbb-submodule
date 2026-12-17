@@ -1,0 +1,19 @@
+name: "🔄 Reconcile SBB Workflow Status"
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '35 3 * * *'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Review recent workflow runs for incomplete reporting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" --jq '.workflow_runs[] | [.id,.name,.status,.conclusion,.html_url] | @tsv' | head -n 300 > runs.tsv
+          cat runs.tsv >> "$GITHUB_STEP_SUMMARY"
+          echo 'This is a diagnostic reconciliation report; the collector persists JSON artifacts.' >> "$GITHUB_STEP_SUMMARY"

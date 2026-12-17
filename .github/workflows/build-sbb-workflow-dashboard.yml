@@ -1,0 +1,19 @@
+name: "📈 Build SBB Workflow Dashboard"
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: workflow-reporting
+          path: report
+      - run: python3 .github/scripts/build-sbb-dashboard.py --events report/events --output dashboard/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xplore-workflow-dashboard
+          path: dashboard/
