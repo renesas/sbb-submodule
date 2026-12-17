@@ -173,7 +173,8 @@ jobs:
         env:
           EVENT_JSON: ${{ toJSON(github.event) }}
           NEEDS_JSON: ${{ toJSON(needs) }}
-          REPORT_request-upload-projects: 'request-upload-projects'
+          REPORT_STAGE: request-upload-projects
+          INPUT_ISSUE_NUMBER: ${{ inputs.issue_number || '' }}
         run: python3 .github/scripts/report-sbb-event.py
       - name: Upload lifecycle event
         if: always()

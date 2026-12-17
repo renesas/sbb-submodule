@@ -96,7 +96,8 @@ jobs:
         env:
           EVENT_JSON: ${{ toJSON(github.event) }}
           NEEDS_JSON: ${{ toJSON(needs) }}
-          REPORT_validate-xplore-submodules: 'validate-xplore-submodules'
+          REPORT_STAGE: validate-xplore-submodules
+          INPUT_ISSUE_NUMBER: ${{ inputs.issue_number || '' }}
         run: python3 .github/scripts/report-sbb-event.py
       - name: Upload lifecycle event
         if: always()
