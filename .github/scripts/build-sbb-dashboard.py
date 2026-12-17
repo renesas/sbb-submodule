@@ -62,7 +62,53 @@ for e in project_events:
 history=[]
 for e in events:
  history.append(cell(time(e))+cell(('Legacy: ' if e['event_id'] in legacy else '')+(e.get('sbb') or 'Unresolved'))+cell(e.get('commit_sha') or 'Not captured')+cell(e.get('stage') or 'unknown')+status(e)+cell(e.get('environment') or 'N/A')+cell(e.get('project_directory') or '')+cell(legacy.get(e['event_id'],'Current') if e.get('stage')=='r365_upload' else '')+link(e))
-style='''body{font:15px system-ui,sans-serif;max-width:1600px;margin:24px auto;padding:0 16px;color:#192536}h1{margin-bottom:4px}.sub{color:#475569}input{padding:12px;border:1px solid #94a3b8;border-radius:6px;width:min(100%,520px);box-sizing:border-box}table{border-collapse:collapse;width:100%;margin:14px 0 28px}th,td{border-bottom:1px solid #dce3ea;padding:10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eaf1f8}tbody tr:nth-child(even){background:#f8fafc}.scroll{overflow:auto}.pill{display:inline-block;padding:3px 9px;border-radius:16px;background:#e2e8f0}.passed{background:#dcfce7;color:#14532d}.failed{background:#fee2e2;color:#7f1d1d}.skipped{background:#fef3c7;color:#78350f}.dry_run{background:#dbeafe;color:#1e40af}a{color:#075cb5}tr[hidden]{display:none}@media(prefers-color-scheme:dark){body{background:#121a24;color:#f1f5f9}.sub{color:#cbd5e1}th{background:#243448}tbody tr:nth-child(even){background:#1e293b}td,th{border-color:#475569}}'''
+style='''
+body{font:15px system-ui,sans-serif;max-width:1600px;margin:24px auto;padding:0 16px;color:#192536}
+h1{margin-bottom:4px}
+.sub{color:#475569}
+input{padding:12px;border:1px solid #94a3b8;border-radius:6px;width:min(100%,520px);box-sizing:border-box}
+table{border-collapse:collapse;width:100%;margin:14px 0 28px}
+th,td{border-bottom:1px solid #dce3ea;padding:10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:#eaf1f8}
+tbody tr:nth-child(even){background:#f8fafc}
+.scroll{overflow:auto}
+
+/* Prevent status labels from wrapping */
+.status-cell{
+    min-width:90px;
+    white-space:nowrap;
+}
+
+.pill{
+    display:inline-block;
+    padding:4px 10px;
+    border-radius:16px;
+    background:#e2e8f0;
+    white-space:nowrap;
+    min-width:65px;
+    text-align:center;
+    box-sizing:border-box;
+}
+
+/* Status colors */
+.passed{background:#dcfce7;color:#14532d}
+.failed{background:#fee2e2;color:#7f1d1d}
+.skipped{background:#fef3c7;color:#78350f}
+.dry_run{background:#dbeafe;color:#1e40af}
+
+/* Links and filtering */
+a{color:#075cb5}
+tr[hidden]{display:none}
+
+/* Dark mode */
+@media(prefers-color-scheme:dark){
+    body{background:#121a24;color:#f1f5f9}
+    .sub{color:#cbd5e1}
+    th{background:#243448}
+    tbody tr:nth-child(even){background:#1e293b}
+    td,th{border-color:#475569}
+}
+'''
 page='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xplore SBB Workflow History</title><style>'+style+'</style><h1>Xplore SBB Workflow History</h1><p class="sub">Traceable workflow events. A successful upload job does not independently verify R365 portal availability or QA.</p><label>Filter SBB, SHA, project, stage or status<br><input id="filter" placeholder="Search history"></label>'
 page+='<h2>Lifecycle overview</h2>'+table(['SBB','Commit SHA','Correlation','Latest result','Last update','Stages observed'],summary)
 page+='<h2>R365 Project Results</h2>'
