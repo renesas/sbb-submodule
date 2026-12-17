@@ -40,12 +40,13 @@ jobs:
           owner: renesas
           repositories: r365_upload_script
           permission-actions: read
-      - name: Collect JSON events
+      - name: Collect and correlate lifecycle events
         env:
           GH_TOKEN: ${{ github.token }}
           PRIVATE_GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           python3 source/.github/scripts/collect-sbb-events.py --repository "$GITHUB_REPOSITORY" --repository renesas/r365_upload_script --output report/events
+          python3 source/.github/scripts/enrich-sbb-events.py --events report/events
           python3 source/.github/scripts/build-sbb-dashboard.py --events report/events --output report/dashboard/index.html
       - name: Persist history and dashboard
         working-directory: report
@@ -54,6 +55,6 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add events dashboard
           if ! git diff --cached --quiet; then
-            git commit -m 'Update SBB workflow reporting history'
+            git commit -m 'Update SBB workflow reporting history and correlation'
             git push origin HEAD:workflow-reporting
           fi
