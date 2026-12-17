@@ -159,7 +159,7 @@ jobs:
           done <<< "$PATHS"
 
   report-lifecycle:
-    name: Record workflow lifecycle event
+    name: Record per-SBB post-merge events
     if: always()
     needs: [request-upload]
     runs-on: ubuntu-latest
@@ -168,19 +168,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
+          submodules: false
           persist-credentials: false
-      - name: Write lifecycle event
+      - name: Resolve changed gitlinks and emit events
         env:
-          EVENT_JSON: ${{ toJSON(github.event) }}
-          NEEDS_JSON: ${{ toJSON(needs) }}
-          REPORT_STAGE: request-upload-projects
-          INPUT_ISSUE_NUMBER: ${{ inputs.issue_number || '' }}
-        run: python3 .github/scripts/report-sbb-event.py
-      - name: Upload lifecycle event
+          BEFORE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.before_sha || github.event.before }}
+          AFTER_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.after_sha || github.sha }}
+          RESULT: ${{ needs.request-upload.result }}
+          TARGET_${{ github.event_name == 'workflow_dispatch' && inputs.environment || env.R365_ENVIRONMENT }}: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || env.R365_ENVIRONMENT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/postmerge-sbb-events.py \
+            --before "$BEFORE_SHA" --after "$AFTER_SHA" \
+            --stage request-upload-projects --job-result "$RESULT" \
+            --environment "$TARGET_${{ github.event_name == 'workflow_dispatch' && inputs.environment || env.R365_ENVIRONMENT }}" --output postmerge-events
+      - name: Upload per-SBB events
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: xplore-lifecycle-event
-          path: lifecycle-event.json
-          if-no-files-found: warn
+          path: postmerge-events/*.json
+          if-no-files-found: ignore
           retention-days: 30
