@@ -10,7 +10,8 @@ def time(e):
  s=e.get('timestamp') or ''
  try:return datetime.datetime.fromisoformat(s.replace('Z','+00:00')).strftime('%Y-%m-%d %H:%M UTC')
  except ValueError:return s
-def cell(v):return '<td>'+esc(v)+'</td>'
+def cell(v, cls=''):
+ return f'<td class="{cls}">{esc(v)}</td>' if cls else '<td>'+esc(v)+'</td>'
 def status(e):
  v=str(e.get('status') or 'unknown').lower()
  cls=v if v in ('passed','failed','skipped','dry_run') else 'unknown'
@@ -19,8 +20,8 @@ def link(e):
  u=e.get('workflow_url') or ''
  if not u.startswith('https://github.com/') or urllib.parse.urlsplit(u).hostname!='github.com':return '<td></td>'
  return f'<td><a href="{esc(u)}" rel="noopener noreferrer" target="_blank">Run</a></td>'
-def table(headers,rows):
- return '<div class="scroll"><table><thead><tr>'+''.join('<th>'+esc(h)+'</th>' for h in headers)+'</tr></thead><tbody>'+''.join('<tr>'+r+'</tr>' for r in rows)+'</tbody></table></div>'
+def table(headers,rows,environment_header=False):
+ return '<div class="scroll"><table><thead><tr>'+''.join('<th class="environment-header">'+esc(h)+'</th>' if environment_header and h=='R365' else '<th>'+esc(h)+'</th>' for h in headers)+'</tr></thead><tbody>'+''.join('<tr>'+r+'</tr>' for r in rows)+'</tbody></table></div>'
 events=[];bad=0
 for f in sorted(pathlib.Path(a.events).glob('*.json')):
  try:
@@ -61,59 +62,13 @@ for e in project_events:
  project_rows.append(cell(directory.rsplit('/',1)[-1])+cell(directory)+status(e)+cell(e.get('environment') or 'N/A')+cell(e.get('sbb') or '')+cell(e.get('commit_sha') or '')+cell(time(e))+link(e))
 history=[]
 for e in events:
- history.append(cell(time(e))+cell(('Legacy: ' if e['event_id'] in legacy else '')+(e.get('sbb') or 'Unresolved'))+cell(e.get('commit_sha') or 'Not captured')+cell(e.get('stage') or 'unknown')+status(e)+cell(e.get('environment') or 'N/A')+cell(e.get('project_directory') or '')+cell(legacy.get(e['event_id'],'Current') if e.get('stage')=='r365_upload' else '')+link(e))
-style='''
-body{font:15px system-ui,sans-serif;max-width:1600px;margin:24px auto;padding:0 16px;color:#192536}
-h1{margin-bottom:4px}
-.sub{color:#475569}
-input{padding:12px;border:1px solid #94a3b8;border-radius:6px;width:min(100%,520px);box-sizing:border-box}
-table{border-collapse:collapse;width:100%;margin:14px 0 28px}
-th,td{border-bottom:1px solid #dce3ea;padding:10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-th{background:#eaf1f8}
-tbody tr:nth-child(even){background:#f8fafc}
-.scroll{overflow:auto}
-
-/* Prevent status labels from wrapping */
-.status-cell{
-    min-width:90px;
-    white-space:nowrap;
-}
-
-.pill{
-    display:inline-block;
-    padding:4px 10px;
-    border-radius:16px;
-    background:#e2e8f0;
-    white-space:nowrap;
-    min-width:65px;
-    text-align:center;
-    box-sizing:border-box;
-}
-
-/* Status colors */
-.passed{background:#dcfce7;color:#14532d}
-.failed{background:#fee2e2;color:#7f1d1d}
-.skipped{background:#fef3c7;color:#78350f}
-.dry_run{background:#dbeafe;color:#1e40af}
-
-/* Links and filtering */
-a{color:#075cb5}
-tr[hidden]{display:none}
-
-/* Dark mode */
-@media(prefers-color-scheme:dark){
-    body{background:#121a24;color:#f1f5f9}
-    .sub{color:#cbd5e1}
-    th{background:#243448}
-    tbody tr:nth-child(even){background:#1e293b}
-    td,th{border-color:#475569}
-}
-'''
+ history.append(cell(time(e))+cell(('Legacy: ' if e['event_id'] in legacy else '')+(e.get('sbb') or 'Unresolved'))+cell(e.get('commit_sha') or 'Not captured')+cell(e.get('stage') or 'unknown')+status(e)+cell(e.get('environment') or 'N/A', 'environment-cell')+cell(e.get('project_directory') or '')+cell(legacy.get(e['event_id'],'Current') if e.get('stage')=='r365_upload' else '')+link(e))
+style='''body{font:15px system-ui,sans-serif;max-width:1600px;margin:24px auto;padding:0 16px;color:#192536}h1{margin-bottom:4px}.sub{color:#475569}input{padding:12px;border:1px solid #94a3b8;border-radius:6px;width:min(100%,520px);box-sizing:border-box}table{border-collapse:collapse;width:100%;margin:14px 0 28px}th,td{border-bottom:1px solid #dce3ea;padding:10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eaf1f8}tbody tr:nth-child(even){background:#f8fafc}.scroll{overflow:auto}.environment-cell,th.environment-header{min-width:90px;white-space:nowrap}.pill{display:inline-block;padding:4px 10px;border-radius:16px;background:#e2e8f0;white-space:nowrap;min-width:75px;text-align:center;box-sizing:border-box}td:has(.pill){min-width:100px;white-space:nowrap}.passed{background:#dcfce7;color:#14532d}.failed{background:#fee2e2;color:#7f1d1d}.skipped{background:#fef3c7;color:#78350f}.dry_run{background:#dbeafe;color:#1e40af}a{color:#075cb5}tr[hidden]{display:none}@media(prefers-color-scheme:dark){body{background:#121a24;color:#f1f5f9}.sub{color:#cbd5e1}th{background:#243448}tbody tr:nth-child(even){background:#1e293b}td,th{border-color:#475569}}'''
 page='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xplore SBB Workflow History</title><style>'+style+'</style><h1>Xplore SBB Workflow History</h1><p class="sub">Traceable workflow events. A successful upload job does not independently verify R365 portal availability or QA.</p><label>Filter SBB, SHA, project, stage or status<br><input id="filter" placeholder="Search history"></label>'
 page+='<h2>Lifecycle overview</h2>'+table(['SBB','Commit SHA','Correlation','Latest result','Last update','Stages observed'],summary)
 page+='<h2>R365 Project Results</h2>'
 page+=table(['Project name','Project directory','Upload status','Environment','SBB','SBB commit SHA','Time (UTC)','Uploader workflow'],project_rows) if project_rows else '<p class="sub">No per-project R365 events recorded yet.</p>'
-page+='<h2>Legacy R365 records</h2><p class="sub">Historical events are preserved unchanged. Legacy labels are display-only; the SBB SHA is not silently corrected.</p>'+table(['Time (UTC)','SBB','Recorded SHA','Reason','Original run'],[cell(time(e))+cell(e.get('sbb') or '')+cell(e.get('commit_sha') or '')+cell(legacy[e['event_id']])+link(e) for e in events if e['event_id'] in legacy])+'<h2>Event history</h2>'+table(['Time (UTC)','SBB','Commit SHA','Stage','Status','R365','Project directory','Record classification','Details'],history)
+page+='<h2>Legacy R365 records</h2><p class="sub">Historical events are preserved unchanged. Legacy labels are display-only; the SBB SHA is not silently corrected.</p>'+table(['Time (UTC)','SBB','Recorded SHA','Reason','Original run'],[cell(time(e))+cell(e.get('sbb') or '')+cell(e.get('commit_sha') or '')+cell(legacy[e['event_id']])+link(e) for e in events if e['event_id'] in legacy])+'<h2>Event history</h2>'+table(['Time (UTC)','SBB','Commit SHA','Stage','Status','R365','Project directory','Record classification','Details'],history,environment_header=True)
 page+='<script>document.getElementById("filter").addEventListener("input",function(){const q=this.value.trim().toLowerCase();document.querySelectorAll("tbody tr").forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q))})</script></html>'
 out=pathlib.Path(a.output);out.parent.mkdir(parents=True,exist_ok=True);out.write_text(page,encoding='utf-8')
 print(f'Built {out}: {len(events)} events, {len(project_events)} project results, {bad} invalid files')
