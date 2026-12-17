@@ -1,0 +1,23 @@
+{
+  "schema_version": 3,
+  "event_id": "renesas/sbb-submodule:50152553876:1:summary",
+  "stage": "process-sbb-update",
+  "status": "passed",
+  "repository": "renesas/sbb-submodule",
+  "source_repository": "renesas/i2c-poll-mode-test",
+  "sbb_path": "software-building-blocks/i2c-poll-mode-test",
+  "sbb": "i2c-poll-mode-test",
+  "commit_sha": "4482c2fbd37999e336500cb1a3e5b3a20f651060",
+  "xplore_sha": "8dd4b944506f3a7aaef8625cfe9333c92ba29e19",
+  "issue_number": 162,
+  "pr_number": null,
+  "timestamp": "2026-12-17T20:40:17.369633+00:00",
+  "workflow_run_id": 50152553876,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/sbb-submodule/actions/runs/50152553876",
+  "job_results": {
+    "create-update-pr": "success"
+  },
+  "environment": null,
+  "correlation_id": "renesas/sbb-submodule:sbb:i2c-poll-mode-test:sha:4482c2fbd37999e336500cb1a3e5b3a20f651060"
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 3,
+  "event_id": "renesas/r365_upload_script:50153002939:1:r365:software-building-blocks/i2c-poll-mode-test/examples/vscode/I2C_Poll_Mode_Controller_FPB_RA2E3",
+  "stage": "r365_project_upload",
+  "status": "passed",
+  "status_scope": "project_upload_step",
+  "repository": "renesas/sbb-submodule",
+  "source_repository": "renesas/sbb-submodule",
+  "uploader_repository": "renesas/r365_upload_script",
+  "sbb": "i2c-poll-mode-test",
+  "sbb_path": "software-building-blocks/i2c-poll-mode-test",
+  "commit_sha": "4482c2fbd37999e336500cb1a3e5b3a20f651060",
+  "xplore_sha": "f7cbba8ba7f2b90d10da8b51dfe46f2b7f024c44",
+  "project_directory": "software-building-blocks/i2c-poll-mode-test/examples/vscode/I2C_Poll_Mode_Controller_FPB_RA2E3",
+  "environment": "Dev",
+  "dry_run": false,
+  "detail": "R365 publishing",
+  "timestamp": "2026-12-17T20:45:08.177886+00:00",
+  "workflow_run_id": 50153002939,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/r365_upload_script/actions/runs/50153002939",
+  "correlation_id": "renesas/sbb-submodule:sbb:i2c-poll-mode-test:sha:4482c2fbd37999e336500cb1a3e5b3a20f651060"
+}

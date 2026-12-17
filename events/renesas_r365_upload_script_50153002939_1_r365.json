@@ -1,0 +1,26 @@
+{
+  "schema_version": 3,
+  "event_id": "renesas/r365_upload_script:50153002939:1:r365",
+  "stage": "r365_upload",
+  "status": "passed",
+  "status_scope": "workflow_jobs",
+  "repository": "renesas/sbb-submodule",
+  "source_repository": "renesas/sbb-submodule",
+  "uploader_repository": "renesas/r365_upload_script",
+  "sbb_path": "software-building-blocks/i2c-poll-mode-test",
+  "sbb": "i2c-poll-mode-test",
+  "commit_sha": "4482c2fbd37999e336500cb1a3e5b3a20f651060",
+  "xplore_sha": "f7cbba8ba7f2b90d10da8b51dfe46f2b7f024c44",
+  "environment": "Dev",
+  "dry_run": false,
+  "correlation_id": "renesas/sbb-submodule:sbb:i2c-poll-mode-test:sha:4482c2fbd37999e336500cb1a3e5b3a20f651060",
+  "timestamp": "2026-12-17T20:45:08.111448+00:00",
+  "workflow_run_id": 50153002939,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/r365_upload_script/actions/runs/50153002939",
+  "job_results": {
+    "PREPARE": "success",
+    "DISCOVER": "success",
+    "UPLOAD": "success"
+  }
+}
