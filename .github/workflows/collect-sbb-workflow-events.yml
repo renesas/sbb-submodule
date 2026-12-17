@@ -1,8 +1,8 @@
-name: "📊 Collect Xplore SBB Workflow Events"
+name: "📊 Update Xplore SBB Dashboard"
 on:
-  schedule:
-    - cron: '17 * * * *'
   workflow_dispatch:
+  schedule:
+    - cron: '0 */6 * * *'
 permissions:
   contents: write
   actions: read

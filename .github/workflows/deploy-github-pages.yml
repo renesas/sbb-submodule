@@ -1,6 +1,10 @@
 name: "🌐 Deploy GitHub Pages"
 
 on:
+  workflow_run:
+    workflows:
+      - "📊 Update Xplore SBB Dashboard"
+    types: [completed]
   push:
     branches:
       - main
@@ -22,6 +26,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     name: Build and Upload Website
     runs-on: ubuntu-latest
     steps:
