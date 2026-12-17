@@ -165,16 +165,16 @@ jobs:
       - name: Resolve changed gitlinks and emit events
         env:
           BEFORE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.before_sha || github.event.before }}
-          AFTER_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.after_sha || github.sha }}
+          AFTER_SHA: ${{ github.sha }}
           RESULT: ${{ needs.add-project-card.result }}
-          TARGET_'': ''
+          TARGET_ENV: ''
         shell: bash
         run: |
           set -euo pipefail
           python3 .github/scripts/postmerge-sbb-events.py \
             --before "$BEFORE_SHA" --after "$AFTER_SHA" \
             --stage add-project-card --job-result "$RESULT" \
-            --environment "$TARGET_''" --output postmerge-events
+            --environment "$TARGET_ENV" --output postmerge-events
       - name: Upload per-SBB events
         if: always()
         uses: actions/upload-artifact@v4
