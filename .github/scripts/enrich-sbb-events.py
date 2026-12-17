@@ -82,6 +82,7 @@ for e in events:
 # Share facts only when an exact repository + issue/PR link or exact pinned SHA identifies the same change.
 for e in events:
  if not e.get('stage') or e['stage']=='unknown':
+  repo=e.get('repository') or ''
   name=e.get('workflow_name') or ''
   if not name and e.get('workflow_run_id'):
    run=get(repo,f'actions/runs/{e["workflow_run_id"]}')
@@ -92,7 +93,8 @@ for e in events:
    e['stage']=aliases.get(normalized,normalized)
 for e in events:
  repo=e.get('repository') or '';sha=e.get('commit_sha');sbb=e.get('sbb')
- if sbb and sha:e['correlation_id']=f'{repo}:sbb:{sbb}:sha:{sha}'
+ if sbb and sha and re.fullmatch(r'[a-fA-F0-9]{40}',str(sha)):
+  e['correlation_id']=f'{repo}:sbb:{sbb}:sha:{sha.lower()}'
  elif e.get('linked_issue_number'):e['correlation_id']=f'{repo}:issue:{e["linked_issue_number"]}'
  elif e.get('issue_number'):e['correlation_id']=f'{repo}:issue:{e["issue_number"]}'
  elif e.get('pr_number'):e['correlation_id']=f'{repo}:pr:{e["pr_number"]}'
