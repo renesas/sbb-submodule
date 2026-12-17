@@ -60,6 +60,28 @@ jobs:
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6
 
+      - name: Include Xplore workflow dashboard in existing Pages artifact
+        if: ${{ vars.PUBLISH_WORKFLOW_DASHBOARD == 'true' }}
+        shell: bash
+        env:
+          SITE_DIR: _site
+        run: |
+          set -euo pipefail
+          test -s "$SITE_DIR/index.html" || { echo '::error::Existing homepage missing'; exit 1; }
+          test -s "$SITE_DIR/projects.html" || { echo '::error::Existing projects page missing'; exit 1; }
+          # Fetch only the reporting branch; never check it out over the source tree.
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin \
+            refs/heads/workflow-reporting:refs/remotes/origin/workflow-reporting
+          mkdir -p "$SITE_DIR/workflow-status"
+          if test -e "$SITE_DIR/workflow-status/index.html"; then
+            echo '::error::Refusing to overwrite an existing workflow-status page'
+            exit 1
+          fi
+          git show origin/workflow-reporting:dashboard/index.html > "$SITE_DIR/workflow-status/index.html"
+          test -s "$SITE_DIR/workflow-status/index.html"
+          # Confirm the existing homepage and project listing are still present.
+          test -s "$SITE_DIR/index.html" && test -s "$SITE_DIR/projects.html"
+          echo 'Workflow dashboard included at workflow-status/index.html'
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
