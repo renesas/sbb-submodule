@@ -33,7 +33,7 @@ jobs:
       - name: Create private uploader read token
         id: app
         if: vars.R365_GITHUB_APP_CLIENT_ID != ''
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.R365_GITHUB_APP_CLIENT_ID }}
           private-key: ${{ secrets.R365_GITHUB_APP_PRIVATE_KEY }}
