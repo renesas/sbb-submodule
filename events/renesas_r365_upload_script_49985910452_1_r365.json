@@ -1,0 +1,26 @@
+{
+  "schema_version": 3,
+  "event_id": "renesas/r365_upload_script:49985910452:1:r365",
+  "stage": "r365_upload",
+  "status": "passed",
+  "status_scope": "workflow_jobs",
+  "repository": "renesas/sbb-submodule",
+  "source_repository": "renesas/sbb-submodule",
+  "uploader_repository": "renesas/r365_upload_script",
+  "sbb_path": "software-building-blocks/smooth-lighting-test",
+  "sbb": "smooth-lighting-test",
+  "commit_sha": "f02a11d18d55d3298abf1be1c3d2125374b8e5ef",
+  "xplore_sha": "42c595241281649a90f433f72fd4d70417bc9bea",
+  "environment": "Dev",
+  "dry_run": false,
+  "correlation_id": "renesas/sbb-submodule:sbb:smooth-lighting-test:sha:f02a11d18d55d3298abf1be1c3d2125374b8e5ef",
+  "timestamp": "2026-12-17T05:44:32.298150+00:00",
+  "workflow_run_id": 49985910452,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/r365_upload_script/actions/runs/49985910452",
+  "job_results": {
+    "PREPARE": "success",
+    "DISCOVER": "success",
+    "UPLOAD": "success"
+  }
+}
