@@ -1,3 +1,5 @@
+# Build the Xplore SBB workflow dashboard from the reporting history branch.
+# Run "Collect Xplore SBB Workflow Events" first to initialize that branch.
 name: "📈 Build SBB Workflow Dashboard"
 on:
   workflow_dispatch:
@@ -7,13 +9,38 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - name: Checkout workflow scripts
+        uses: actions/checkout@v4
+      - name: Check reporting branch exists
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/branches/workflow-reporting" >/dev/null 2>&1; then
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'exists=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::workflow-reporting branch does not exist. Run Collect Xplore SBB Workflow Events first.'
+            echo '## Dashboard not ready' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Run **Collect Xplore SBB Workflow Events** successfully, then rerun this workflow.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Checkout reporting history
+        if: steps.branch.outputs.exists == 'true'
+        uses: actions/checkout@v4
         with:
           ref: workflow-reporting
           path: report
-      - run: python3 .github/scripts/build-sbb-dashboard.py --events report/events --output dashboard/index.html
-      - uses: actions/upload-artifact@v4
+          persist-credentials: false
+      - name: Build dashboard
+        if: steps.branch.outputs.exists == 'true'
+        run: |
+          python3 .github/scripts/build-sbb-dashboard.py \
+            --events report/events --output dashboard/index.html
+      - name: Upload dashboard artifact
+        if: steps.branch.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: xplore-workflow-dashboard
           path: dashboard/
+          if-no-files-found: error
