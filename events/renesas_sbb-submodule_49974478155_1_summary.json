@@ -1,0 +1,24 @@
+{
+  "schema_version": 3,
+  "event_id": "renesas/sbb-submodule:49974478155:1:summary",
+  "stage": "validate-xplore-submodules",
+  "status": "passed",
+  "repository": "renesas/sbb-submodule",
+  "source_repository": "renesas/smooth-lighting-test.git",
+  "sbb_path": "software-building-blocks/smooth-lighting-test",
+  "sbb": "smooth-lighting-test",
+  "commit_sha": "f02a11d18d55d3298abf1be1c3d2125374b8e5ef",
+  "xplore_sha": "9924fde466c3aa0312292e285bf4d73b611680d2",
+  "issue_number": null,
+  "pr_number": 157,
+  "timestamp": "2026-12-17T04:17:45.386898+00:00",
+  "workflow_run_id": 49974478155,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/sbb-submodule/actions/runs/49974478155",
+  "job_results": {
+    "select": "success",
+    "validate": "success"
+  },
+  "environment": null,
+  "correlation_id": "renesas/sbb-submodule:sbb:smooth-lighting-test:sha:f02a11d18d55d3298abf1be1c3d2125374b8e5ef"
+}

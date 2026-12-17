@@ -1,0 +1,20 @@
+{
+  "schema_version": 3,
+  "event_id": "renesas/sbb-submodule:49974666713:1:add-project-card:smooth-lighting-test:f02a11d18d55d3298abf1be1c3d2125374b8e5ef",
+  "stage": "add-project-card",
+  "status": "passed",
+  "status_scope": "workflow_job",
+  "repository": "renesas/sbb-submodule",
+  "sbb": "smooth-lighting-test",
+  "sbb_path": "software-building-blocks/smooth-lighting-test",
+  "commit_sha": "f02a11d18d55d3298abf1be1c3d2125374b8e5ef",
+  "previous_commit_sha": null,
+  "xplore_sha": "42c595241281649a90f433f72fd4d70417bc9bea",
+  "before_parent_sha": "c84dab0c90f8193286516827a54721ed6f5c637b",
+  "timestamp": "2026-12-17T04:19:03.277664+00:00",
+  "workflow_run_id": 49974666713,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/sbb-submodule/actions/runs/49974666713",
+  "environment": null,
+  "correlation_id": "renesas/sbb-submodule:sbb:smooth-lighting-test:sha:f02a11d18d55d3298abf1be1c3d2125374b8e5ef"
+}
