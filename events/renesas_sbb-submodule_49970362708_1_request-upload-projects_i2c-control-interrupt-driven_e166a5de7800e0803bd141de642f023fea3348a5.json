@@ -1,0 +1,20 @@
+{
+  "schema_version": 3,
+  "event_id": "renesas/sbb-submodule:49970362708:1:request-upload-projects:i2c-control-interrupt-driven:e166a5de7800e0803bd141de642f023fea3348a5",
+  "stage": "request-upload-projects",
+  "status": "passed",
+  "status_scope": "workflow_job",
+  "repository": "renesas/sbb-submodule",
+  "sbb": "i2c-control-interrupt-driven",
+  "sbb_path": "software-building-blocks/i2c-control-interrupt-driven",
+  "commit_sha": "e166a5de7800e0803bd141de642f023fea3348a5",
+  "previous_commit_sha": "117078c6a08c8649238a8875b6850fc7d5e597f3",
+  "xplore_sha": "91e8a1c1a53956254350989274c73c049e23d377",
+  "before_parent_sha": "ab55af466ccac76e95e3f53833d780f3171f737f",
+  "timestamp": "2026-12-17T03:46:42.230086+00:00",
+  "workflow_run_id": 49970362708,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/sbb-submodule/actions/runs/49970362708",
+  "environment": "Dev",
+  "correlation_id": "renesas/sbb-submodule:sbb:i2c-control-interrupt-driven:sha:e166a5de7800e0803bd141de642f023fea3348a5"
+}
