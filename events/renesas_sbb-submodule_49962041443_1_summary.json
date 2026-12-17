@@ -1,0 +1,24 @@
+{
+  "schema_version": 2,
+  "event_id": "renesas/sbb-submodule:49962041443:1:summary",
+  "repository": "renesas/sbb-submodule",
+  "source_repository": null,
+  "stage": "unknown",
+  "status": "passed",
+  "timestamp": "2026-12-17T02:46:53.154468+00:00",
+  "sbb_path": "software-building-blocks/i2c-control-interrupt-driven",
+  "sbb": "i2c-control-interrupt-driven",
+  "commit_sha": "117078c6a08c8649238a8875b6850fc7d5e597f3",
+  "xplore_sha": "4a9f49189ff151b0e66616ede785c2f98fbe071d",
+  "issue_number": null,
+  "pr_number": 150,
+  "workflow_run_id": 49962041443,
+  "workflow_run_attempt": 1,
+  "workflow_url": "https://github.com/renesas/sbb-submodule/actions/runs/49962041443",
+  "job_results": {
+    "select": "success",
+    "validate": "success"
+  },
+  "environment": null,
+  "correlation_id": "renesas/sbb-submodule:pr:150"
+}
