@@ -97,7 +97,7 @@
   <descriptiveMetadata>
     <anatomicalMetadata>
       <identity>
-        <name>I2C Sensor Control Interrupt Driven </name>
+        <name>I2C Sensor Control Interrupt Driven</name>
         <shortName>rs_i2c_if</shortName>
         <category>Communications and Sensing</category>
         <pesType>Reusable use-case-specific reference source code</pesType>
